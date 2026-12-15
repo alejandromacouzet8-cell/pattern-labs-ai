@@ -1137,9 +1137,9 @@ export default function Home() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
                   </svg>
                   <span className="text-sm font-bold text-purple-200">
-                    {result.truncated ? '80,000' : result.length.toLocaleString()}
+                    {hasAccess || !result.truncated ? result.length.toLocaleString() : '80,000'}
                   </span>
-                  <span className="text-xs text-purple-300">caracteres analizados (demo)</span>
+                  <span className="text-xs text-purple-300">{hasAccess ? 'caracteres en tu chat' : 'caracteres analizados (demo)'}</span>
                 </div>
               </div>
 
