@@ -61,7 +61,9 @@ export function modelChain(purpose: LlmPurpose): Target[] {
   const envKey = purpose === "demo" ? "AI_MODEL_DEMO" : purpose === "full" ? "AI_MODEL_PRO" : "AI_MODEL_QUESTION";
   const specs = [
     process.env[envKey],
-    // Si hay llave de Anthropic, Haiku es el respaldo antes de OpenAI.
+    // Con llave de Anthropic, Claude va primero (Sonnet para el reporte Pro, Haiku para lo demás)
+    // y Haiku queda de respaldo antes de OpenAI.
+    process.env.ANTHROPIC_API_KEY && purpose === "full" ? "anthropic:claude-sonnet-5-5" : undefined,
     process.env.ANTHROPIC_API_KEY ? "anthropic:claude-haiku-5-5" : undefined,
     DEFAULTS[purpose],
     "openai:gpt-6-luna",
