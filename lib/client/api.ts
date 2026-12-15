@@ -58,7 +58,7 @@ export function askQuestion(args: {
   passages: string;
   reportTitles: string[];
   history: Array<{ q: string; a: string }>;
-}): Promise<{ answer: string; entitlement: Entitlement }> {
+}): Promise<{ answer: string; entitlement?: Entitlement }> {
   return request(
     "/api/chat",
     json({ session_id: args.sessionId, question: args.question, payload: args.payload, passages: args.passages, reportTitles: args.reportTitles, history: args.history }),

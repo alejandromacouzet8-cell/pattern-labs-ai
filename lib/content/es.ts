@@ -15,7 +15,7 @@ export const es: SiteContent = {
         h: "En corto",
         list: [
           "Tu archivo se lee en tu teléfono o computadora. No se sube completo a nuestros servidores.",
-          "A la IA solo va una muestra del chat con los nombres cambiados por “Persona A” y “Persona B”, y con teléfonos, correos y enlaces tapados.",
+          "A la IA solo va una muestra del chat con los nombres de quienes participan cambiados por “Persona A” y “Persona B”, y con teléfonos, correos y enlaces tapados. Pueden quedar apodos o nombres de otras personas que se mencionen en la conversación.",
           "No guardamos tu chat ni tu reporte en nuestros servidores.",
           "No vendemos datos ni usamos cookies de publicidad.",
           "Puedes borrar lo que queda en tu dispositivo cuando quieras, con un botón.",
@@ -55,7 +55,7 @@ export const es: SiteContent = {
         h: "Quién más interviene",
         p: ["Para funcionar usamos proveedores que tratan datos por nuestra cuenta y con contrato:"],
         list: [
-          "OpenAI (Estados Unidos): recibe la muestra sin nombres para redactar el texto. No usa esos datos para entrenar sus modelos y puede conservarlos hasta 30 días para detectar abusos.",
+          "OpenAI (Estados Unidos): recibe la muestra con alias para redactar el texto. No usa esos datos para entrenar sus modelos y puede conservarlos hasta 30 días para detectar abusos.",
           "Stripe: procesa los pagos y puede tratar datos en Estados Unidos y otros países. También trata datos por su cuenta para prevenir fraude, según su propia política de privacidad.",
           "Vercel (Estados Unidos): aloja el sitio y nos da estadísticas de visitas sin cookies.",
         ],
@@ -67,7 +67,7 @@ export const es: SiteContent = {
         h: "Cuánto tiempo los conservamos",
         list: [
           "En nuestros servidores: la muestra y el reporte se procesan en el momento y no se guardan. Los registros técnicos llevan conteos, nunca el contenido del chat.",
-          "En tu dispositivo: tu chat y tu resultado se guardan en el navegador durante 7 días para que no tengas que subirlo otra vez. Puedes borrarlos antes con “Borrar mis datos de este dispositivo”.",
+          "En tu dispositivo: tu chat y tu resultado se guardan en el navegador para que no tengas que subirlo otra vez. Se borran al abrir el sitio pasados 7 días, o antes con “Borrar mis datos de este dispositivo”.",
           "En Stripe: los datos de tu compra se conservan el tiempo que exigen las leyes fiscales y de prevención de fraude.",
         ],
       },
@@ -140,7 +140,7 @@ export const es: SiteContent = {
       {
         h: "Tu contenido",
         p: [
-          "El chat es tuyo y de las personas que participan en él. Nos autorizas a procesar la muestra sin nombres solo para generar tu análisis. Los detalles están en el Aviso de privacidad.",
+          "El chat es tuyo y de las personas que participan en él. Nos autorizas a procesar la muestra con alias solo para generar tu análisis. Los detalles están en el Aviso de privacidad.",
           "Las tarjetas para compartir llevan iniciales y números. Lo que publiques con ellas es tu responsabilidad.",
         ],
       },
@@ -237,7 +237,7 @@ export const es: SiteContent = {
       {
         h: "Lo que hace la IA",
         p: [
-          "La IA recibe tus números ya calculados y una muestra del chat sin nombres, repartida a lo largo de todo el historial. Con eso redacta los patrones, las fortalezas, los riesgos y las recomendaciones. Cada cita que aparece como evidencia se comprueba contra la muestra: si la frase no está tal cual en el chat, no se muestra.",
+          "La IA recibe tus números ya calculados y una muestra del chat con alias en lugar de los nombres de los participantes, repartida a lo largo de todo el historial. Con eso redacta los patrones, las fortalezas, los riesgos y las recomendaciones. Cada cita que aparece como evidencia se comprueba contra la muestra: si la frase no está tal cual en el chat, no se muestra.",
           "En chats muy largos la IA no lee todos los mensajes. En tu reporte te decimos qué porcentaje leyó. Los números sí salen de todo el chat.",
         ],
       },
@@ -285,7 +285,6 @@ export const es: SiteContent = {
             "¿La otra persona se entera? No. WhatsApp no manda ningún aviso cuando exportas.",
             "¿Se borra algo? No. Exportar solo crea una copia; tu chat queda igual.",
             "¿Por qué sin archivos? Porque con fotos y videos el archivo puede pesar cientos de megas, y para analizar la conversación solo hacen falta los mensajes.",
-            "¿Sirve desde la computadora? WhatsApp Web y las apps de Windows y Mac también dejan exportar el chat. Si ese archivo no se lee bien aquí, expórtalo desde tu teléfono.",
           ],
         },
       ],

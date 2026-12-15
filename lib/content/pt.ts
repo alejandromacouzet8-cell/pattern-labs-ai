@@ -14,7 +14,7 @@ export const pt: SiteContent = {
         h: "Resumindo",
         list: [
           "Seu arquivo é lido no seu celular ou computador. Ele não é enviado inteiro para os nossos servidores.",
-          "Para a IA vai apenas uma amostra da conversa, com os nomes trocados por “Pessoa A” e “Pessoa B” e com telefones, e-mails e links ocultados.",
+          "Para a IA vai apenas uma amostra da conversa, com os nomes de quem participa trocados por “Pessoa A” e “Pessoa B” e com telefones, e-mails e links ocultados. Apelidos ou nomes de outras pessoas citadas na conversa podem permanecer.",
           "Não guardamos sua conversa nem seu relatório nos nossos servidores.",
           "Não vendemos dados nem usamos cookies de publicidade.",
           "Você pode apagar o que fica no seu dispositivo quando quiser, com um botão.",
@@ -54,7 +54,7 @@ export const pt: SiteContent = {
         h: "Quem mais participa",
         p: ["Para funcionar, usamos provedores que tratam dados em nosso nome e sob contrato:"],
         list: [
-          "OpenAI (Estados Unidos): recebe a amostra sem nomes para escrever o texto. Não usa esses dados para treinar seus modelos e pode conservá-los por até 30 dias para detectar abusos.",
+          "OpenAI (Estados Unidos): recebe a amostra com apelidos genéricos para escrever o texto. Não usa esses dados para treinar seus modelos e pode conservá-los por até 30 dias para detectar abusos.",
           "Stripe: processa os pagamentos e pode tratar dados nos Estados Unidos e em outros países. Também trata dados por conta própria para prevenir fraude, conforme sua própria política de privacidade.",
           "Vercel (Estados Unidos): hospeda o site e nos fornece estatísticas de visitas sem cookies.",
         ],
@@ -66,7 +66,7 @@ export const pt: SiteContent = {
         h: "Por quanto tempo guardamos",
         list: [
           "Nos nossos servidores: a amostra e o relatório são processados na hora e não ficam guardados. Os registros técnicos têm contagens, nunca o conteúdo da conversa.",
-          "No seu dispositivo: sua conversa e seu resultado ficam guardados no navegador por 7 dias, para você não precisar enviar de novo. Você pode apagar antes com “Apagar meus dados deste dispositivo”.",
+          "No seu dispositivo: sua conversa e seu resultado ficam guardados no navegador, para você não precisar enviar de novo. São apagados quando você abre o site depois de 7 dias, ou antes com “Apagar meus dados deste dispositivo”.",
           "Na Stripe: os dados da sua compra são conservados pelo tempo exigido pelas leis fiscais e de prevenção a fraudes.",
         ],
       },
@@ -139,7 +139,7 @@ export const pt: SiteContent = {
       {
         h: "Seu conteúdo",
         p: [
-          "A conversa é sua e das pessoas que participam dela. Você nos autoriza a processar a amostra sem nomes apenas para gerar sua análise. Os detalhes estão no Aviso de privacidade.",
+          "A conversa é sua e das pessoas que participam dela. Você nos autoriza a processar a amostra com apelidos genéricos apenas para gerar sua análise. Os detalhes estão no Aviso de privacidade.",
           "Os cards para compartilhar levam iniciais e números. O que você publicar com eles é de sua responsabilidade.",
         ],
       },
@@ -236,7 +236,7 @@ export const pt: SiteContent = {
       {
         h: "O que a IA faz",
         p: [
-          "A IA recebe seus números já calculados e uma amostra da conversa sem nomes, distribuída ao longo de todo o histórico. Com isso, ela escreve os padrões, os pontos fortes, os riscos e as recomendações. Cada citação que aparece como evidência é conferida com a amostra: se a frase não está exatamente assim na conversa, ela não é mostrada.",
+          "A IA recebe seus números já calculados e uma amostra da conversa com apelidos genéricos no lugar dos nomes dos participantes, distribuída ao longo de todo o histórico. Com isso, ela escreve os padrões, os pontos fortes, os riscos e as recomendações. Cada citação que aparece como evidência é conferida com a amostra: se a frase não está exatamente assim na conversa, ela não é mostrada.",
           "Em conversas muito longas, a IA não lê todas as mensagens. No seu relatório dizemos qual porcentagem ela leu. Já os números saem da conversa inteira.",
         ],
       },
@@ -284,7 +284,6 @@ export const pt: SiteContent = {
             "A outra pessoa fica sabendo? Não. O WhatsApp não manda nenhum aviso quando você exporta.",
             "Alguma coisa é apagada? Não. Exportar só cria uma cópia; sua conversa continua igual.",
             "Por que sem mídia? Porque, com fotos e vídeos, o arquivo pode pesar centenas de megas, e para analisar a conversa só as mensagens são necessárias.",
-            "Funciona pelo computador? O WhatsApp Web e os apps de Windows e Mac também deixam exportar a conversa. Se esse arquivo não for lido direito aqui, exporte pelo celular.",
           ],
         },
       ],

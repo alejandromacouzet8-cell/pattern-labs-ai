@@ -320,7 +320,7 @@ export function parseChat(input: string): ParsedChat {
     if (t > prev) prev = t;
   }
 
-  return {
+  return mergeGhosts({
     participants,
     ts,
     author: author.slice(0, count),
@@ -337,5 +337,54 @@ export function parseChat(input: string): ParsedChat {
     },
     systemLines,
     skippedLines,
+  });
+}
+
+/**
+ * Un chat de dos personas con un "tercer participante" de uno o dos mensajes casi siempre es texto
+ * pegado con formato de WhatsApp dentro de un mensaje. Se une al mensaje anterior para no
+ * convertir un chat de pareja en uno de grupo.
+ */
+function mergeGhosts(chat: ParsedChat): ParsedChat {
+  const n = chat.participants.length;
+  const counts = new Array<number>(n).fill(0);
+  for (let i = 0; i < chat.count; i++) counts[chat.author[i]]++;
+  if (counts.filter((c) => c > 0).length < 2) {
+    throw new ChatParseError("one_person", "En este chat solo escribe una persona.");
+  }
+  if (n <= 2) return chat;
+  const real: number[] = [];
+  for (let i = 0; i < n; i++) if (counts[i] >= 3 && counts[i] / chat.count >= 0.005) real.push(i);
+  if (real.length !== 2) return chat;
+  const map = new Array<number>(n).fill(-1);
+  map[real[0]] = 0;
+  map[real[1]] = 1;
+  let w = 0;
+  for (let i = 0; i < chat.count; i++) {
+    const a = chat.author[i];
+    if (map[a] === -1) {
+      if (w > 0) chat.text[w - 1] += `\n${chat.participants[a]}: ${chat.text[i]}`;
+      continue;
+    }
+    if (w !== i) {
+      chat.ts[w] = chat.ts[i];
+      chat.kind[w] = chat.kind[i];
+      chat.media[w] = chat.media[i];
+      chat.edited[w] = chat.edited[i];
+      chat.text[w] = chat.text[i];
+    }
+    chat.author[w] = map[a];
+    w++;
+  }
+  chat.text.length = w;
+  return {
+    ...chat,
+    participants: [chat.participants[real[0]], chat.participants[real[1]]],
+    ts: chat.ts.slice(0, w),
+    author: chat.author.slice(0, w),
+    kind: chat.kind.slice(0, w),
+    media: chat.media.slice(0, w),
+    edited: chat.edited.slice(0, w),
+    count: w,
   };
 }

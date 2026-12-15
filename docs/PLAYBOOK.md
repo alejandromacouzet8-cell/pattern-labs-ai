@@ -40,6 +40,13 @@ Para publicar: en GitHub abre un Pull Request de la rama a `main` y haz Merge. V
 
 **Si algo falla en vivo:** Vercel → Deployments → busca el deploy anterior que funcionaba → ⋯ → **Instant Rollback**. Tarda segundos. Después anota qué pasó en `docs/DECISIONES.md`.
 
+## 3.1 Antes del primer cobro con el sitio nuevo (una sola vez)
+
+- **Vercel → Settings → Environment Variables → "Automatically expose System Environment Variables" encendido.** De ahí sale la señal de "esto es producción". Si está apagado, el pago en producción responde "no disponible en este ambiente". Remedio rápido si pasa: agrega `ALLOW_LIVE_STRIPE_OUTSIDE_PROD=1` **solo** en Production y vuelve a desplegar.
+- Que **no existan** las variables `STRIPE_FAKE` ni `AI_FAKE` en Vercel.
+- La llave de Production es la live normal (`sk_live_…`). Si usas una llave restringida, necesita permiso de escritura en PaymentIntents y Checkout Sessions: ahí se anota qué chat cubre cada compra.
+- El pago acepta códigos de descuento. Revisa en Stripe → Product catalog → Coupons que no haya cupones viejos activos que no quieras regalar.
+
 ## 4. Cobros y reembolsos (Stripe)
 
 - **Ver compras:** Stripe → Payments. Cada pago trae en "Metadata" el plan (`plan`), los chats usados (`pl_chats`) y las preguntas gastadas (`pl_q`).
@@ -60,7 +67,7 @@ Para publicar: en GitHub abre un Pull Request de la rama a `main` y haz Merge. V
 
 1. **Vercel → Analytics → Events:** el embudo en orden: `landing_cta` → `file_selected` → `parse_ok` → `wrapped_start` → `demo_ready` → `paywall_view` → `checkout_click` → `purchase` → `share`. Lo que importa es en qué paso se cae más gente.
 2. **Stripe → Payments:** ventas del día, país y si hubo disputas.
-3. **Vercel → Logs**, filtrando por `error`: `parse_error` alto = WhatsApp cambió el formato de exportación; `demo_failed` alto = problema con la IA o con el límite gratis (8 análisis por hora y 25 por día por conexión).
+3. **Vercel → Logs**, filtrando por `error`: `parse_error` alto = WhatsApp cambió el formato de exportación; `demo_failed` alto = problema con la IA o con el límite gratis (30 análisis por hora y 120 por día por conexión; es alto a propósito porque muchos celulares comparten la misma dirección de internet).
 4. **OpenAI → Usage:** gasto del día. Regla simple: costo de IA por venta por debajo del 10% del precio.
 
 Si conectas Supabase (migración en `supabase/migrations/`), la vista `funnel_daily` da el mismo embudo por día y por fuente.
@@ -99,7 +106,6 @@ Si conectas Supabase (migración en `supabase/migrations/`), la vista `funnel_da
 | Estrategia, investigación y auditoría | `docs/` |
 | Guiones, calendario, creadores y borradores | `docs/marketing/` |
 | Tarjetas de ejemplo para redes | `npm run content` (salen en `tmp-content/`) |
-| Plantilla de video anterior (Remotion, sin mantener) | `video/` |
 
 ## 10. Pendientes conocidos
 

@@ -24,6 +24,7 @@ export function PaywallPanel({
   onBeforeCheckout,
   onKeepFree,
   canceled,
+  hold,
 }: {
   dict: Dict;
   locale: Locale;
@@ -35,6 +36,8 @@ export function PaywallPanel({
   onBeforeCheckout: () => Promise<void> | void;
   onKeepFree: (() => void) | null;
   canceled: boolean;
+  /** Hay un pago sin confirmar: en lugar del botón de pagar se ofrece comprobarlo. */
+  hold: { text: string; label: string; onCheck: () => void } | null;
 }) {
   const t = dict.app.paywall;
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -58,6 +61,16 @@ export function PaywallPanel({
       alive = false;
     };
   }, [mode, locale]);
+
+  // Si la persona vuelve de Stripe con "atrás", el navegador restaura la página tal como la dejó:
+  // hay que soltar el botón para que pueda intentar de nuevo.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setOpening(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   const selected = offer?.plans.find((p) => p.id === plan) ?? offer?.plans[0] ?? null;
   const left = entitlement ? entitlement.analysesAllowed - entitlement.analysesUsed : 0;
@@ -96,7 +109,16 @@ export function PaywallPanel({
         ))}
       </ul>
 
-      {entitlement && onUseExisting ? (
+      {hold ? (
+        <div className="mt-5 rounded-2xl border-[1.5px] border-marca px-4 py-4">
+          <p className="text-[16px] font-semibold">{hold.text}</p>
+          <Button onClick={hold.onCheck} className="mt-3 w-full">
+            {hold.label}
+          </Button>
+        </div>
+      ) : null}
+
+      {!hold && entitlement && onUseExisting ? (
         <div className="mt-5 rounded-2xl border-[1.5px] border-marca px-4 py-4">
           <p className="text-[16px] font-semibold">{left > 0 ? fill(left === 1 ? t.existingOne : t.existing, { n: left }) : t.recoverTitle}</p>
           <Button variant={left > 0 ? "primary" : "secondary"} onClick={onUseExisting} className="mt-3 w-full">
@@ -105,7 +127,7 @@ export function PaywallPanel({
         </div>
       ) : null}
 
-      {offer && offer.plans.length > 1 ? (
+      {!hold && offer && offer.plans.length > 1 ? (
         <div role="radiogroup" aria-labelledby={`${group}-title`} className="mt-5 flex flex-col gap-2">
           {offer.plans.map((p) => {
             const def = t.plans[p.id];
@@ -125,7 +147,7 @@ export function PaywallPanel({
         </div>
       ) : null}
 
-      <div className="mt-5">
+      <div className={hold ? "hidden" : "mt-5"}>
         {failed ? (
           <p role="alert" className="rounded-2xl border border-roja/70 bg-roja/10 px-4 py-3 text-[15px]">
             {t.unavailable}

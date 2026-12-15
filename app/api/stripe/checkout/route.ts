@@ -14,7 +14,7 @@ const STRIPE_LOCALE = { es: "es-419", en: "en", pt: "pt-BR" } as const;
 const tag = (x: unknown) => (typeof x === "string" ? x.replace(/[^\w.\-]/g, "").slice(0, 60) : "");
 
 export async function POST(req: Request) {
-  const limited = rateLimit(`checkout:${clientKey(req)}`, 12, 60 * 60_000);
+  const limited = rateLimit(`checkout:${clientKey(req)}`, 40, 60 * 60_000);
   if (!limited.ok) return fail(429, "Demasiados intentos. Prueba de nuevo en unos minutos.", { code: "rate_limited" });
 
   try {

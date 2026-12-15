@@ -73,8 +73,10 @@ export function buildSample(chat: ParsedChat, opts: SampleOptions): SampleResult
   // --- cabecera fija: los primeros mensajes del chat (identifica el chat entre demo, Pro y preguntas)
   let headEnd = 0;
   let headSize = 0;
-  while (headEnd < count && headSize < HEAD_CHARS) {
-    headSize += lineCost(headEnd);
+  // Se mide con el texto ya armado (más un margen): así los primeros 1,500 caracteres de la muestra,
+  // que son la huella de la compra, dependen solo del inicio del chat y no del periodo que se analiza.
+  while (headEnd < count && headSize < HEAD_CHARS + 500) {
+    headSize += renderLine(headEnd).length + 1;
     headEnd++;
   }
 

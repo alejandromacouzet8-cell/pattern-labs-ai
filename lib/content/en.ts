@@ -14,7 +14,7 @@ export const en: SiteContent = {
         h: "In short",
         list: [
           "Your file is read on your phone or computer. It is not uploaded in full to our servers.",
-          "Only a sample of the chat goes to the AI, with names replaced by “Person A” and “Person B,” and with phone numbers, emails and links masked.",
+          "Only a sample of the chat goes to the AI, with the participants’ names replaced by “Person A” and “Person B,” and with phone numbers, emails and links masked. Nicknames or names of other people mentioned in the conversation may remain.",
           "We do not store your chat or your report on our servers.",
           "We do not sell data or use advertising cookies.",
           "You can delete what stays on your device whenever you want, with one button.",
@@ -54,7 +54,7 @@ export const en: SiteContent = {
         h: "Who else is involved",
         p: ["To operate, we use providers that process data on our behalf and under contract:"],
         list: [
-          "OpenAI (United States): receives the sample without names in order to write the text. It does not use that data to train its models and may keep it for up to 30 days to detect abuse.",
+          "OpenAI (United States): receives the sample with aliases in order to write the text. It does not use that data to train its models and may keep it for up to 30 days to detect abuse.",
           "Stripe: processes payments and may process data in the United States and other countries. It also processes data on its own account to prevent fraud, under its own privacy policy.",
           "Vercel (United States): hosts the site and gives us visit statistics without cookies.",
         ],
@@ -66,7 +66,7 @@ export const en: SiteContent = {
         h: "How long we keep it",
         list: [
           "On our servers: the sample and the report are processed on the spot and are not stored. Technical logs hold counts, never the content of the chat.",
-          "On your device: your chat and your result are stored in the browser for 7 days so you do not have to upload it again. You can delete them sooner with “Delete my data from this device.”",
+          "On your device: your chat and your result are stored in the browser so you do not have to upload it again. They are deleted when you open the site after 7 days, or sooner with “Delete my data from this device”.",
           "At Stripe: your purchase data is kept for as long as tax and fraud-prevention laws require.",
         ],
       },
@@ -139,7 +139,7 @@ export const en: SiteContent = {
       {
         h: "Your content",
         p: [
-          "The chat belongs to you and to the people who take part in it. You authorize us to process the sample without names only to generate your analysis. The details are in the Privacy notice.",
+          "The chat belongs to you and to the people who take part in it. You authorize us to process the sample with aliases only to generate your analysis. The details are in the Privacy notice.",
           "The cards for sharing carry initials and numbers. What you publish with them is your responsibility.",
         ],
       },
@@ -236,7 +236,7 @@ export const en: SiteContent = {
       {
         h: "What the AI does",
         p: [
-          "The AI receives your numbers, already calculated, and a sample of the chat without names, spread across the whole history. With that it writes the patterns, the strengths, the risks and the recommendations. Every quote shown as evidence is checked against the sample: if the phrase isn’t in the chat word for word, it isn’t shown.",
+          "The AI receives your numbers, already calculated, and a sample of the chat with aliases instead of the participants’ names, spread across the whole history. With that it writes the patterns, the strengths, the risks and the recommendations. Every quote shown as evidence is checked against the sample: if the phrase isn’t in the chat word for word, it isn’t shown.",
           "In very long chats the AI doesn’t read every message. In your report we tell you what percentage it read. The numbers do come from the whole chat.",
         ],
       },
@@ -284,7 +284,6 @@ export const en: SiteContent = {
             "Does the other person find out? No. WhatsApp doesn’t send any notification when you export.",
             "Does anything get deleted? No. Exporting only creates a copy; your chat stays the same.",
             "Why without media? Because with photos and videos the file can weigh hundreds of megabytes, and analyzing the conversation only takes the messages.",
-            "Does it work from a computer? WhatsApp Web and the Windows and Mac apps also let you export the chat. If that file doesn’t read well here, export it from your phone.",
           ],
         },
       ],

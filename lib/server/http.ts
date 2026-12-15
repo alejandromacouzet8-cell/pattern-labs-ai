@@ -34,6 +34,8 @@ export async function readJson(req: Request, maxBytes: number): Promise<Record<s
  * no se usa Origin/Referer del cliente ni variables que puedan estar mal configuradas.
  */
 export function requestOrigin(req: Request): string {
+  // En producción la dirección de regreso del pago es siempre la del sitio, venga lo que venga en los encabezados.
+  if (process.env.VERCEL_ENV === "production") return "https://patternlabsai.com";
   const url = new URL(req.url);
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || url.host;
   const isLocal = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+)(:\d+)?$/.test(host);

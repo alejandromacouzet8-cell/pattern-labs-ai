@@ -10,6 +10,8 @@ import {
   chatFingerprint,
   publicEntitlement,
   releaseQuestion,
+  LedgerBusyError,
+  withPurchaseLock,
   reserveQuestion,
   verifyPurchase,
   type Purchase,
@@ -21,7 +23,7 @@ export const maxDuration = 90;
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  let purchase: Purchase | null = null;
+  let purchase = null as Purchase | null;
   let reserved = false;
   try {
     const limited = rateLimit(`chat:${clientKey(req)}`, 30, 10 * 60_000);
@@ -32,16 +34,20 @@ export async function POST(req: Request) {
     if (question.length < 3) return fail(400, "Escribe tu pregunta.", { code: "bad_request" });
     const payload = validatePayload(body.payload, "full");
 
-    const verified = await verifyPurchase(body.session_id);
-    if (verified.ok === false) return fail(402, "Las preguntas a la IA son parte del reporte Pro.", { code: "payment_required", reason: verified.reason });
-    purchase = verified.purchase;
-
-    if (!chatBelongsToPurchase(purchase, chatFingerprint(payload.sample))) {
-      return fail(403, "Tus preguntas aplican al chat que analizaste con tu compra.", { code: "wrong_chat" });
-    }
-    if (!(await reserveQuestion(purchase))) {
-      return NextResponse.json({ error: "Ya usaste todas tus preguntas.", code: "no_questions_left", entitlement: publicEntitlement(purchase) }, { status: 402 });
-    }
+    const fp = chatFingerprint(payload.sample);
+    const gate = await withPurchaseLock(body.session_id, async () => {
+      const verified = await verifyPurchase(body.session_id);
+      if (verified.ok === false) return fail(402, "Las preguntas a la IA son parte del reporte Pro.", { code: "payment_required", reason: verified.reason });
+      purchase = verified.purchase;
+      if (!chatBelongsToPurchase(verified.purchase, fp)) {
+        return fail(403, "Tus preguntas aplican al chat que analizaste con tu compra.", { code: "wrong_chat" });
+      }
+      if (!(await reserveQuestion(verified.purchase))) {
+        return NextResponse.json({ error: "Ya usaste todas tus preguntas.", code: "no_questions_left", entitlement: publicEntitlement(verified.purchase) }, { status: 402 });
+      }
+      return null;
+    });
+    if (gate) return gate;
     reserved = true;
 
     const history = Array.isArray(body.history)
@@ -60,10 +66,11 @@ export async function POST(req: Request) {
       const llm = await callLlm({ purpose: "question", system, user, json: null, maxOutputTokens: 1400, cacheable: true });
       answer = cleanAnswer(llm.text);
     }
-    return NextResponse.json({ answer, entitlement: publicEntitlement(purchase) });
+    return NextResponse.json({ answer, entitlement: purchase ? publicEntitlement(purchase) : undefined });
   } catch (err) {
     // Si falló algo nuestro, la pregunta no se cobra.
     if (purchase && reserved) await releaseQuestion(purchase).catch(() => {});
+    if (err instanceof LedgerBusyError) return fail(503, "No pudimos registrar tu pregunta en este momento. Intenta de nuevo.", { code: "busy" });
     if (err instanceof BodyError) return fail(err.status, err.message, { code: "bad_request" });
     if (err instanceof PayloadError) return fail(400, "Los datos del chat no son válidos.", { code: "bad_payload" });
     console.error("[chat] error", { name: (err as Error)?.name ?? "Error", status: err instanceof LlmError ? err.status : 500 });

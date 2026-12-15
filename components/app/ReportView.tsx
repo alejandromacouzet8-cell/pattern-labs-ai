@@ -97,9 +97,12 @@ export function ReportView({
   const { dict, bundle, people, report, pro } = ctx;
   const t = dict.app.report;
   const [filter, setFilter] = useState<Filter>("all");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const canFilter = !people.group && people.self !== null;
 
   const visible = (report?.patterns ?? []).filter((p) => {
+    // En modo sobrio no se muestran candados: ahí no se vende nada.
+    if (ctx.sober && p.locked) return false;
     if (filter === "all" || !canFilter) return true;
     const who = aboutIndex(p.about);
     if (filter === "both") return who === null;
@@ -128,7 +131,6 @@ export function ReportView({
 
       <p className="mt-5 text-[15px] font-semibold text-niebla">{ctx.label}</p>
       <h1 className="display mt-1 text-[clamp(34px,10vw,48px)]">{report?.headline || t.title}</h1>
-      {report?.relationship ? <p className="mt-3 text-[17px] leading-snug text-niebla">{report.relationship}</p> : null}
 
       {!report ? (
         <div className="mt-5 rounded-2xl border border-linea bg-noche-2 px-4 py-4">
@@ -226,7 +228,7 @@ export function ReportView({
         </>
       ) : null}
 
-      {!pro && paywall ? (
+      {!pro && paywall && !ctx.sober ? (
         <div className="mt-10 rounded-[24px] border-[1.5px] border-linea px-5 py-6">
           <p className="mb-3 text-[15px] font-semibold text-niebla">{t.unlockTitle}</p>
           {paywall}
@@ -248,9 +250,23 @@ export function ReportView({
         <button type="button" onClick={onNew} className={buttonClass("ghost")}>
           {dict.app.newChat}
         </button>
-        <button type="button" onClick={onDelete} className={buttonClass("ghost")}>
-          <IconTrash size={18} /> {dict.app.deleteLocal}
-        </button>
+        {confirmDelete ? (
+          <div role="alertdialog" aria-label={dict.app.deleteLocal} className="w-full rounded-2xl border-[1.5px] border-roja/70 px-4 py-4">
+            <p className="text-[16px] leading-snug">{dict.app.deleteConfirm}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={onDelete} className={buttonClass("secondary", "", "md")}>
+                {dict.app.deleteYes}
+              </button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className={buttonClass("ghost")}>
+                {dict.app.deleteNo}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmDelete(true)} className={buttonClass("ghost")}>
+            <IconTrash size={18} /> {dict.app.deleteLocal}
+          </button>
+        )}
         {deleted ? (
           <p role="status" className="text-[14px] text-verde">
             {dict.app.deleted}

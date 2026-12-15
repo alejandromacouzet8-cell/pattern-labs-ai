@@ -11,7 +11,12 @@ const FIELDS: Field[] = ["noche", "marca", "lila", "papel"];
 function text(v: unknown, max: number): string {
   if (typeof v !== "string") return "";
   // sin saltos, sin caracteres de control y sin nada que parezca un enlace
-  const clean = v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  const clean = v
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "")
+    .replace(/\b[\w-]+\.(?:com|net|org|io|ly|me|mx|co|app|xyz|link)\b\S*/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
   return [...clean].slice(0, max).join("");
 }
 

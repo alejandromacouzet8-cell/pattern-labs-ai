@@ -106,7 +106,7 @@ describe("/api/analyze", () => {
 
   it("el análisis gratis tiene límite por IP", async () => {
     let last = 200;
-    for (let i = 0; i < 9; i++) last = (await analyze(post({ tier: "demo", payload: demoA }, { "x-real-ip": "10.9.9.9" }))).status;
+    for (let i = 0; i < 31; i++) last = (await analyze(post({ tier: "demo", payload: demoA }, { "x-real-ip": "10.9.9.9" }))).status;
     expect(last).toBe(429);
     // otra IP no se ve afectada
     expect((await analyze(post({ tier: "demo", payload: demoA }, { "x-real-ip": "10.9.9.10" }))).status).toBe(200);

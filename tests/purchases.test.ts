@@ -178,3 +178,18 @@ describe("uso por compra", () => {
     expect(questionsLeft(p, later)).toBe(3);
   });
 });
+
+describe("peticiones simultáneas con la misma compra", () => {
+  it("withPurchaseLock las atiende de una en una", async () => {
+    const { withPurchaseLock } = await import("@/lib/server/purchases");
+    const order: string[] = [];
+    const job = (name: string, ms: number) =>
+      withPurchaseLock("cs_test_candado123", async () => {
+        order.push(`entra ${name}`);
+        await new Promise((r) => setTimeout(r, ms));
+        order.push(`sale ${name}`);
+      });
+    await Promise.all([job("a", 30), job("b", 5), job("c", 1)]);
+    expect(order).toEqual(["entra a", "sale a", "entra b", "sale b", "entra c", "sale c"]);
+  });
+});

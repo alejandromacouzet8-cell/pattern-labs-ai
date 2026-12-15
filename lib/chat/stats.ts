@@ -301,7 +301,7 @@ export function computeStats(chat: ParsedChat, win?: StatsWindow): ChatStats {
     totalWords += words;
     if (words > person.longestMessageWords) person.longestMessageWords = words;
 
-    if (s.indexOf("?") !== -1) {
+    if (s.indexOf("?") !== -1 && (s.indexOf("http") === -1 && s.indexOf("www.") === -1 ? true : s.replace(/https?:\/\/\S+|www\.\S+/gi, "").indexOf("?") !== -1)) {
       person.questions++;
       prevWasQuestion = true;
     }

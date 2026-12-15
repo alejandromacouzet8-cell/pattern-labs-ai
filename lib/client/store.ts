@@ -68,7 +68,8 @@ export async function loadState(): Promise<SavedState | null> {
   const v = await tx<SavedState>("readonly", (s) => s.get("state") as IDBRequest<SavedState>);
   if (!v || typeof v !== "object" || typeof v.createdAt !== "number") return null;
   if (Date.now() - v.createdAt > TTL_MS) {
-    await clearAll();
+    // Caduca el chat guardado, no la compra.
+    await clearAll({ keepPurchase: true });
     return null;
   }
   return v;

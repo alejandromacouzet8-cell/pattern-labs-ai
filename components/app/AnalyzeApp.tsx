@@ -24,7 +24,7 @@ import { Story } from "./Story";
 
 type Phase = "boot" | "export" | "reading" | "confirm" | "story" | "report";
 type Ai = "idle" | "loading" | "ready" | "failed" | "rate";
-type NoticeState = { tone: "ok" | "info" | "error"; text: string; retry?: "pro" } | null;
+type NoticeState = { tone: "ok" | "info" | "error"; text: string; retry?: "pro" | "confirm" } | null;
 
 const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]{8,250}$/;
 const MAX_FILE_BYTES = 150 * 1024 * 1024;
@@ -58,6 +58,8 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
   const [purchaseId, setPurchaseId] = useState<string | null>(null);
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [canceled, setCanceled] = useState(false);
+  /** Hay un pago que no se pudo confirmar o que sigue en proceso: no se ofrece pagar otra vez. */
+  const [hold, setHold] = useState<"pending" | "unconfirmed" | null>(null);
 
   const [slide, setSlide] = useState(0);
   const [questions, setQuestions] = useState<Array<{ q: string; a: string }>>([]);
@@ -68,8 +70,12 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
   const [deleted, setDeleted] = useState(false);
 
   /** Valores al día para el código asíncrono. */
-  const live = useRef({ self, mode, demo, pro, purchaseId, sample, questions, slide });
-  live.current = { self, mode, demo, pro, purchaseId, sample, questions, slide };
+  const live = useRef({ self, mode, demo, pro, purchaseId, sample, questions, slide, hasChat: false });
+  live.current = { self, mode, demo, pro, purchaseId, sample, questions, slide, hasChat: !!bundle };
+  /** Cambia cada vez que se carga otro chat: una respuesta de la IA que llega tarde no cae sobre el chat nuevo. */
+  const gen = useRef(0);
+  const rawText = useRef<string | null>(null);
+  const checkId = useRef<string | null>(null);
   const urlMode = useRef<ChatMode>("pareja");
   const savedAt = useRef(0);
   /** Pagó y todavía no tenemos su chat: al elegirlo va directo al reporte Pro. */
@@ -80,14 +86,17 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
   /* ---------------------------------------------------------------- IA */
 
   const runDemo = useCallback(async () => {
+    const g = gen.current;
     setAi("loading");
     try {
       const payload = await getEngine().payload("demo", locale, live.current.self);
       const res = await requestReport(payload);
+      if (g !== gen.current) return;
       setDemo(res.report);
       setAi("ready");
       track("demo_ready", { mode: payload.mode, locale });
     } catch (err) {
+      if (g !== gen.current) return;
       setAi(err instanceof ApiFailure && err.status === 429 ? "rate" : "failed");
       track("demo_failed", { mode: live.current.mode, locale });
     }
@@ -95,12 +104,14 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
 
   const buildPro = useCallback(
     async (sessionId: string) => {
+      const g = gen.current;
       setProStatus("building");
       setNotice(null);
       if (!live.current.demo) setAi("loading");
       try {
         const payload = await getEngine().payload("full", locale, live.current.self);
         const res = await requestReport(payload, { sessionId, demoTitles: live.current.demo?.patterns.map((p) => p.title) });
+        if (g !== gen.current) return;
         setPro(res.report);
         setAi("ready");
         if (res.entitlement) setEntitlement(res.entitlement);
@@ -108,6 +119,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
         setNotice({ tone: "ok", text: t.payment.ready });
         track("pro_ready", { mode: payload.mode, locale });
       } catch (err) {
+        if (g !== gen.current) return;
         setProStatus("failed");
         if (!live.current.demo) setAi("failed");
         const f = err instanceof ApiFailure ? err : null;
@@ -149,8 +161,11 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
 
     (async () => {
       const returned = sid && SESSION_RE.test(sid) ? sid : null;
+      // El id del pago se guarda ANTES de confirmarlo: si falla la conexión al volver de Stripe, la compra no se pierde.
+      if (returned) savePurchaseId(returned);
       const pid = returned ?? loadPurchaseId();
       let paid = false;
+      let fresh = false;
       if (pid) {
         if (returned) {
           setPhase("boot");
@@ -160,18 +175,25 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
         if (!alive) return;
         if (res.ok) {
           paid = true;
-          savePurchaseId(pid);
+          fresh = res.entitlement.analysesUsed === 0;
           setPurchaseId(pid);
           setEntitlement(res.entitlement);
           if (returned) track("purchase", { locale });
         } else if (res.reason === "pending") {
           // pago en proceso (por ejemplo, en efectivo): se vuelve a revisar al abrir la página
-          savePurchaseId(pid);
-          if (returned) setNotice({ tone: "info", text: t.payment.pending });
-        } else if (returned) {
-          setNotice({ tone: "error", text: t.payment.failed });
-        } else if (res.reason !== "network" && res.reason !== "stripe_error") {
+          checkId.current = pid;
+          setHold("pending");
+          if (returned) setNotice({ tone: "info", text: t.payment.pending, retry: "confirm" });
+        } else if (res.reason === "network" || res.reason === "stripe_error") {
+          // No se pudo preguntar a Stripe. El id sigue guardado; al volver del pago no se ofrece pagar otra vez.
+          if (returned) {
+            checkId.current = pid;
+            setHold("unconfirmed");
+            setNotice({ tone: "error", text: t.payment.unconfirmed, retry: "confirm" });
+          }
+        } else {
           forgetPurchaseId();
+          if (returned) setNotice({ tone: "error", text: t.payment.failed });
         }
       }
 
@@ -183,6 +205,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
           const out = await getEngine().analyze(raw, { mode: state.mode, self: state.self });
           if (!alive) return;
           savedAt.current = state.createdAt;
+          rawText.current = raw;
           setBundle(out.bundle);
           setStrip(out.strip);
           setSelf(state.self);
@@ -195,7 +218,8 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
           if (state.pro) {
             if (returned && paid) setNotice(null);
             setPhase("report");
-          } else if (paid && returned) {
+          } else if (paid && (returned || fresh)) {
+            // Acaba de pagar, o su pago pendiente ya se acreditó: el reporte se arma solo.
             setPhase("report");
             void buildPro(pid!);
           } else if (returned) {
@@ -215,6 +239,9 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
         } catch {
           await clearAll({ keepPurchase: true });
         }
+      } else if (raw || state) {
+        // Restos de una sesión que no terminó: no se deja un chat guardado sin que la persona lo sepa.
+        await clearAll({ keepPurchase: true });
       }
       if (paid && returned) {
         paidWaitingFile.current = true;
@@ -249,6 +276,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
 
   const ingest = useCallback(
     async (text: string, isSample: boolean) => {
+      gen.current++;
       setPhase("reading");
       try {
         const wanted = live.current.mode === "grupo" ? urlMode.current : live.current.mode;
@@ -267,7 +295,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
         setSlide(0);
         completed.current = false;
         track("parse_ok", { mode: out.bundle.mode, locale });
-        if (!isSample) void saveRaw(text);
+        rawText.current = isSample ? null : text;
         setPhase("confirm");
       } catch (err) {
         const code = err instanceof EngineError ? err.code : "generic";
@@ -341,6 +369,8 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
     setPhase("story");
     track("wrapped_start", { mode: L.mode, locale });
     if (L.sample) return;
+    // El chat se guarda en el navegador hasta que la persona decide ver su Wrapped, no antes.
+    if (rawText.current) void saveRaw(rawText.current);
     if (paidWaitingFile.current && L.purchaseId) {
       paidWaitingFile.current = false;
       void buildPro(L.purchaseId);
@@ -351,6 +381,8 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
 
   const reset = useCallback(
     async (wipe: boolean) => {
+      gen.current++;
+      rawText.current = null;
       await clearAll({ keepPurchase: !wipe });
       engineRef.current?.dispose();
       engineRef.current = null;
@@ -371,6 +403,8 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
       if (wipe) {
         setPurchaseId(null);
         setEntitlement(null);
+        setHold(null);
+        checkId.current = null;
       }
       setDeleted(wipe);
       setPhase("export");
@@ -382,6 +416,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
     async (question: string) => {
       const L = live.current;
       if (!L.purchaseId) return;
+      const g = gen.current;
       setAsking(true);
       setAskError(null);
       try {
@@ -397,8 +432,9 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
           reportTitles: (L.pro?.patterns ?? []).map((p) => p.title).slice(0, 8),
           history: L.questions.slice(-2),
         });
+        if (g !== gen.current) return;
         setQuestions((prev) => [...prev, { q: clean, a: res.answer }]);
-        setEntitlement(res.entitlement);
+        if (res.entitlement) setEntitlement(res.entitlement);
         track("question", { mode: L.mode, locale });
       } catch (err) {
         const f = err instanceof ApiFailure ? err : null;
@@ -474,6 +510,35 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
         }
       : null;
 
+  const recheck = async () => {
+    const id = checkId.current ?? loadPurchaseId();
+    if (!id) return;
+    setNotice({ tone: "info", text: t.payment.confirming });
+    const res = await confirmPurchase(id);
+    if (res.ok) {
+      setHold(null);
+      setPurchaseId(id);
+      setEntitlement(res.entitlement);
+      track("purchase", { locale });
+      if (live.current.hasChat && !live.current.pro) {
+        setPhase("report");
+        void buildPro(id);
+      } else {
+        paidWaitingFile.current = true;
+        setNotice({ tone: "ok", text: t.payment.needFile });
+      }
+    } else if (res.reason === "pending") {
+      setHold("pending");
+      setNotice({ tone: "info", text: t.payment.pending, retry: "confirm" });
+    } else if (res.reason === "network" || res.reason === "stripe_error") {
+      setNotice({ tone: "error", text: t.payment.unconfirmed, retry: "confirm" });
+    } else {
+      setHold(null);
+      forgetPurchaseId();
+      setNotice({ tone: "error", text: t.payment.failed });
+    }
+  };
+
   const noticeNode = notice ? (
     <Notice
       tone={notice.tone}
@@ -481,6 +546,10 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
         notice.retry === "pro" && purchaseId ? (
           <Button variant="secondary" size="sm" onClick={() => void buildPro(purchaseId)}>
             {dict.common.retry}
+          </Button>
+        ) : notice.retry === "confirm" ? (
+          <Button variant="secondary" size="sm" onClick={() => void recheck()}>
+            {t.payment.recheck}
           </Button>
         ) : undefined
       }
@@ -583,6 +652,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
                   onBeforeCheckout={persistNow}
                   onKeepFree={() => setSlide(index + 1)}
                   canceled={canceled}
+                  hold={hold ? { text: hold === "pending" ? t.payment.hold : t.payment.unconfirmed, label: t.payment.recheck, onCheck: () => void recheck() } : null}
                 />
               ),
             }}
@@ -615,6 +685,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
               onBeforeCheckout={persistNow}
               onKeepFree={null}
               canceled={false}
+              hold={hold ? { text: hold === "pending" ? t.payment.hold : t.payment.unconfirmed, label: t.payment.recheck, onCheck: () => void recheck() } : null}
             />
           )
         }

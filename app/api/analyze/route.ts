@@ -6,7 +6,7 @@ import { LlmError } from "@/lib/ai/llm";
 import { buildReport, generateReport, PayloadError, validatePayload } from "@/lib/ai/report";
 import type { AnalyzeResponse } from "@/lib/report/types";
 import { BodyError, fail, readJson } from "@/lib/server/http";
-import { chatFingerprint, publicEntitlement, releaseAnalysis, reserveAnalysis, verifyPurchase, type Purchase } from "@/lib/server/purchases";
+import { chatFingerprint, LedgerBusyError, publicEntitlement, releaseAnalysis, reserveAnalysis, verifyPurchase, withPurchaseLock, type Purchase } from "@/lib/server/purchases";
 import { clientKey, rateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  let purchase: Purchase | null = null;
+  let purchase = null as Purchase | null;
   let fingerprint = "";
   let reserved = false;
 
@@ -25,26 +25,31 @@ export async function POST(req: Request) {
 
     if (tier === "full") {
       // 🔐 El reporte Pro solo existe si Stripe confirma el pago de este session_id.
-      const verified = await verifyPurchase(body.session_id);
-      if (verified.ok === false) {
-        const pending = verified.reason === "pending";
-        return fail(402, pending ? "Tu pago aún no se acredita." : "No pudimos confirmar tu pago.", {
-          code: pending ? "payment_pending" : "payment_required",
-          reason: verified.reason,
-        });
-      }
-      purchase = verified.purchase;
       fingerprint = chatFingerprint(payload.sample);
-      const slot = await reserveAnalysis(purchase, fingerprint);
-      if (slot.ok === false) {
-        return fail(402, "Esta compra ya se usó con otro chat.", { code: "entitlement_used", reason: slot.reason });
-      }
+      const fp = fingerprint;
+      const gate = await withPurchaseLock(body.session_id, async () => {
+        const verified = await verifyPurchase(body.session_id);
+        if (verified.ok === false) {
+          const pending = verified.reason === "pending";
+          return fail(402, pending ? "Tu pago aún no se acredita." : "No pudimos confirmar tu pago.", {
+            code: pending ? "payment_pending" : "payment_required",
+            reason: verified.reason,
+          });
+        }
+        purchase = verified.purchase;
+        const slot = await reserveAnalysis(verified.purchase, fp);
+        if (slot.ok === false) {
+          return fail(402, "Esta compra ya se usó con otro chat.", { code: "entitlement_used", reason: slot.reason });
+        }
+        return null;
+      });
+      if (gate) return gate;
       reserved = true;
     } else {
       // Análisis gratis: límite por IP para que nadie nos queme la cuenta de IA.
       const key = clientKey(req);
-      const hour = rateLimit(`demo:h:${key}`, 8, 60 * 60_000);
-      const day = rateLimit(`demo:d:${key}`, 25, 24 * 60 * 60_000);
+      const hour = rateLimit(`demo:h:${key}`, 30, 60 * 60_000);
+      const day = rateLimit(`demo:d:${key}`, 120, 24 * 60 * 60_000);
       if (!hour.ok || !day.ok) {
         return fail(429, "Límite de análisis gratis alcanzado.", { code: "rate_limited" }, {
           "Retry-After": String(Math.max(hour.retryAfterSec, day.retryAfterSec)),
@@ -65,6 +70,7 @@ export async function POST(req: Request) {
     return NextResponse.json(out);
   } catch (err) {
     if (purchase && reserved) await releaseAnalysis(purchase, fingerprint).catch(() => {});
+    if (err instanceof LedgerBusyError) return fail(503, "No pudimos registrar tu compra en este momento. Intenta de nuevo.", { code: "busy" });
     if (err instanceof BodyError) return fail(err.status, err.message, { code: "bad_request" });
     if (err instanceof PayloadError) return fail(400, "Los datos del análisis no son válidos.", { code: "bad_payload" });
     const status = err instanceof LlmError ? err.status : 500;

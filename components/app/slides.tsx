@@ -68,7 +68,11 @@ export function buildSlides(ctx: Pick<SlideCtx, "bundle" | "pro" | "sample" | "s
   const mode = bundle.mode;
   const open = pro || sample;
   const out: SlideSpec[] = [];
-  const add = (id: SlideId, locked = false) => out.push({ id, locked });
+  // En modo sobrio no hay adelantos con candado: no es momento de vender.
+  const add = (id: SlideId, locked = false) => {
+    if (locked && sober) return;
+    out.push({ id, locked });
+  };
 
   add("intro");
   if (people.group) {

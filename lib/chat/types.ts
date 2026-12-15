@@ -39,7 +39,7 @@ export interface ParsedChat {
 }
 
 export class ChatParseError extends Error {
-  code: "empty" | "not_whatsapp" | "too_few_messages";
+  code: "empty" | "not_whatsapp" | "too_few_messages" | "one_person";
   constructor(code: ChatParseError["code"], message: string) {
     super(message);
     this.code = code;
