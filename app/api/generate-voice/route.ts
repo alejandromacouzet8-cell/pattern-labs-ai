@@ -4,6 +4,11 @@ import { join } from 'path';
 import { existsSync } from 'fs';
 
 export async function POST(request: NextRequest) {
+  // Herramienta interna para generar videos promo. Estaba abierta al público y gastaba
+  // créditos de terceros: en cualquier deployment de Vercel queda apagada.
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
   try {
     const { text, voiceId = 'pNInz6obpgDQGcFmaJgB' } = await request.json();
 

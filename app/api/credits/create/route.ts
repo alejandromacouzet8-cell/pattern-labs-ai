@@ -1,14 +1,16 @@
 import { createClient } from '@supabase/supabase-js';
+import { createServerClient } from '../../../../lib/supabase/server';
 
-export async function POST(request: Request) {
-  const body = await request.json();
-  const { userId } = body;
-
-  if (!userId) {
-    return new Response(
-      JSON.stringify({ error: 'userId is required' }),
-      { status: 400 }
-    );
+/**
+ * Crea los créditos de bienvenida del usuario AUTENTICADO.
+ * Antes aceptaba cualquier userId sin sesión y usaba la service role: cualquiera podía
+ * regalarse créditos. Ahora el userId sale de la sesión verificada, no del body.
+ */
+export async function POST() {
+  const auth = await createServerClient();
+  const { data: { user }, error: userError } = await auth.auth.getUser();
+  if (userError || !user) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
   }
 
   const supabase = createClient(
@@ -17,32 +19,25 @@ export async function POST(request: Request) {
   );
 
   try {
-    const { data, error} = await supabase
+    const { data: existing } = await supabase
       .from('credits')
-      .insert({
-        user_id: userId,
-        balance: 5,
-        description: '5 créditos gratis de bienvenida',
-      })
-      .select();
-
-    if (error) {
-      console.error('Credits insert error:', error);
-      return new Response(
-        JSON.stringify({ error: error.message }),
-        { status: 400 }
-      );
+      .select('balance')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (existing) {
+      return new Response(JSON.stringify({ success: true, alreadyExists: true }), { status: 200 });
     }
 
-    return new Response(
-      JSON.stringify({ success: true, data }),
-      { status: 200 }
-    );
-  } catch (error: any) {
-    console.error('Error creating credits:', error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500 }
-    );
+    const { error } = await supabase
+      .from('credits')
+      .insert({ user_id: user.id, balance: 5, description: '5 créditos gratis de bienvenida' });
+
+    if (error) {
+      console.error('[credits] insert error:', error.code);
+      return new Response(JSON.stringify({ error: 'No se pudieron crear los créditos' }), { status: 400 });
+    }
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  } catch {
+    return new Response(JSON.stringify({ error: 'Error interno' }), { status: 500 });
   }
 }

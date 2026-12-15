@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { clientKey, rateLimit } from '../../../../lib/server/rate-limit';
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(`signup:${clientKey(request)}`, 5, 60 * 60 * 1000);
+    if (!limited.ok) {
+      return NextResponse.json({ error: 'Demasiados intentos. Intenta más tarde.' }, { status: 429 });
+    }
     const { email, password } = await request.json();
 
     if (!email || !password) {

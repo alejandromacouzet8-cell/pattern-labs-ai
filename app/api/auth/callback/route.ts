@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
@@ -36,20 +37,19 @@ export async function GET(request: NextRequest) {
         .eq('user_id', user.id)
         .single();
 
-      // Si no tiene créditos, crear 5 gratis (primera vez con Google)
-      if (!existingCredits) {
+      // Si no tiene créditos, crear 5 gratis (primera vez con Google).
+      // Se hace aquí mismo con el usuario ya verificado (antes llamaba a un endpoint abierto).
+      if (!existingCredits && process.env.SUPABASE_SERVICE_ROLE_KEY) {
         try {
-          const creditsRes = await fetch(`${requestUrl.origin}/api/credits/create`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: user.id }),
-          });
-
-          if (!creditsRes.ok) {
-            console.error('Error creando créditos para usuario de Google');
-          }
-        } catch (err) {
-          console.error('Error en llamada a API créditos:', err);
+          const admin = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY
+          );
+          await admin
+            .from('credits')
+            .insert({ user_id: user.id, balance: 5, description: '5 créditos gratis de bienvenida' });
+        } catch {
+          console.error('[auth/callback] no se pudieron crear los créditos de bienvenida');
         }
       }
     }
