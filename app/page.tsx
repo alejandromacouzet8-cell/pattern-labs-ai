@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase/client';
 import JSZip from 'jszip';
+import ChatBox from '../components/ChatBox';
 
 /** Flag solo para desarrollo (Next reemplaza esto en build) */
 const isDev = process.env.NODE_ENV !== 'production';
@@ -149,60 +150,67 @@ export default function Home() {
     checkSession();
   }, []);
 
-  // 🧠 Rehidratar acceso/credits/resultado desde localStorage
+  // 🔐 El acceso Pro se confirma SIEMPRE en el servidor contra Stripe.
+  //    En el navegador solo se guarda el id de la compra (no un "hasAccess: true").
+  const [purchaseId, setPurchaseId] = useState<string | null>(null);
+
+  const applyEntitlement = (ent: { analysesAllowed: number; analysesUsed: number; questionsLeft: number } | null) => {
+    if (!ent) {
+      setHasAccess(false);
+      setCredits(0);
+      return;
+    }
+    setHasAccess(true);
+    setCredits(ent.questionsLeft);
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      // Restaurar acceso y créditos
-      const stored = window.localStorage.getItem('patternlabs_access');
-      if (stored) {
-        const parsed = JSON.parse(stored) as {
-          hasAccess?: boolean;
-          credits?: number;
-        };
+      // Limpieza del esquema anterior (un flag editable no puede dar acceso).
+      window.localStorage.removeItem('patternlabs_access');
 
-        if (parsed.hasAccess && typeof parsed.credits === 'number' && parsed.credits >= 0) {
-          setHasAccess(true);
-          setCredits(parsed.credits);
-        } else {
-          window.localStorage.removeItem('patternlabs_access');
-        }
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('session_id')) return; // lo maneja el efecto de regreso de Stripe
+
+      const stored = window.localStorage.getItem('patternlabs_purchase');
+      if (stored) {
+        (async () => {
+          try {
+            const res = await fetch(`/api/stripe/confirm?session_id=${encodeURIComponent(stored)}`);
+            const data = await res.json();
+            if (data.ok) {
+              setPurchaseId(stored);
+              applyEntitlement(data.entitlement);
+            } else if (data.reason !== 'stripe_error' && data.reason !== 'rate_limited' && data.reason !== 'pending') {
+              window.localStorage.removeItem('patternlabs_purchase');
+            }
+          } catch {
+            // sin red: se reintenta en la siguiente visita
+          }
+        })();
       }
 
-      // Restaurar resultado del análisis (para continuar después de pagar más preguntas)
+      // Restaurar resultado del análisis (solo el reporte; el chat ya no se guarda)
       const storedResult = window.localStorage.getItem('patternlabs_result');
       if (storedResult) {
         const parsedResult = JSON.parse(storedResult) as AnalyzeResult;
+        parsedResult.fullChat = '';
         setResult(parsedResult);
-        console.log('📦 Resultado restaurado desde localStorage');
       }
     } catch (err) {
-      console.error('Error leyendo localStorage', err);
-      window.localStorage.removeItem('patternlabs_access');
       window.localStorage.removeItem('patternlabs_result');
     }
   }, []);
 
-  // Guardar cambios en localStorage (acceso y créditos)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const payload = JSON.stringify({ hasAccess, credits });
-      window.localStorage.setItem('patternlabs_access', payload);
-    } catch (err) {
-      console.error('Error guardando localStorage', err);
-    }
-  }, [hasAccess, credits]);
-
-  // Guardar resultado del análisis en localStorage (para persistir entre pagos)
+  // Guardar el REPORTE en localStorage (nunca el chat) para no perderlo al recargar
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!result) return;
     try {
-      window.localStorage.setItem('patternlabs_result', JSON.stringify(result));
-      console.log('💾 Resultado guardado en localStorage');
+      window.localStorage.setItem('patternlabs_result', JSON.stringify({ ...result, fullChat: '' }));
     } catch (err) {
-      console.error('Error guardando resultado en localStorage', err);
+      // almacenamiento lleno o bloqueado: no pasa nada
     }
   }, [result]);
 
@@ -229,45 +237,38 @@ export default function Home() {
 
     (async () => {
       try {
-        const res = await fetch(`/api/stripe/confirm?session_id=${sessionId}`);
+        const res = await fetch(`/api/stripe/confirm?session_id=${encodeURIComponent(sessionId)}`);
         const data = await res.json();
 
         if (data.ok) {
-          setHasAccess(true);
-          // Sumar 3 créditos con el pago (no resetear, por si compra más)
-          setCredits(prev => prev + 3);
+          window.localStorage.setItem('patternlabs_purchase', sessionId);
+          setPurchaseId(sessionId);
+          applyEntitlement(data.entitlement);
 
           // Limpiar resultado anterior para mostrar pantalla de éxito
-          // (el usuario puede subir nuevo chat o re-subir el anterior)
           setResult(null);
           setSelectedFile(null);
           setDemoAsked(false);
           setDemoQuestion('');
           setSavedDemoQuestion('');
-          if (typeof window !== 'undefined') {
-            window.localStorage.removeItem('patternlabs_result');
-            window.localStorage.removeItem('patternlabs_chat_history');
-          }
+          window.localStorage.removeItem('patternlabs_result');
+          window.localStorage.removeItem('patternlabs_chat_history');
 
           setStatus('');
           // Limpiar la query de la URL
           window.history.replaceState({}, '', window.location.pathname);
 
-          // Scroll hacia arriba para mostrar pantalla de éxito completa
           setTimeout(() => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }, 100);
+        } else if (data.reason === 'pending') {
+          window.localStorage.setItem('patternlabs_purchase', sessionId);
+          setStatus('Tu pago está en proceso. En cuanto se acredite, vuelve a esta página para desbloquear tu análisis.');
         } else {
-          setStatus(
-            data.error ||
-              'No se pudo confirmar el pago. Si ya se te cobró, contáctanos.'
-          );
+          setStatus('No se pudo confirmar el pago. Si ya se te cobró, contáctanos.');
         }
       } catch (error) {
-        console.error(error);
-        setStatus(
-          'Ocurrió un problema al confirmar el pago. Intenta recargar la página.'
-        );
+        setStatus('Ocurrió un problema al confirmar el pago. Intenta recargar la página.');
       }
     })();
   }, []);
@@ -521,7 +522,9 @@ export default function Home() {
     try {
       const formData = new FormData();
       formData.append('file', fileToUpload);
-      formData.append('mode', hasAccess ? 'full' : 'free');
+      const wantsFull = hasAccess && !!purchaseId;
+      formData.append('mode', wantsFull ? 'full' : 'free');
+      if (wantsFull && purchaseId) formData.append('session_id', purchaseId);
 
       const res = await fetch('/api/analyze', {
         method: 'POST',
@@ -531,8 +534,21 @@ export default function Home() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (res.status === 402) {
+          // La compra ya se usó o no se pudo confirmar: se quita el acceso local.
+          if (data.code === 'entitlement_used') {
+            window.localStorage.removeItem('patternlabs_purchase');
+            setPurchaseId(null);
+          }
+          setHasAccess(false);
+          setCredits(0);
+        }
         progressController.error(data.error || 'Ocurrió un error al procesar el archivo.');
         return;
+      }
+
+      if (data.entitlement) {
+        setCredits(data.entitlement.questionsLeft ?? 0);
       }
 
       setSelectedFile(fileToUpload);
@@ -603,7 +619,6 @@ export default function Home() {
 
   /** 🔧 Resetear estado para nuevo análisis */
   const handleResetAccess = () => {
-    console.log('🔄 Reseteando para nuevo análisis...');
     // NO resetear hasAccess ni credits si ya pagó - solo el resultado
     setResult(null);
     setSelectedFile(null);
@@ -613,7 +628,6 @@ export default function Home() {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem('patternlabs_result');
       window.localStorage.removeItem('patternlabs_chat_history');
-      console.log('🗑️ localStorage limpiado (resultado, historial)');
     }
     setStatus('');
     // Abrir modal de subida directamente
@@ -624,28 +638,20 @@ export default function Home() {
 
   /** 🔧 Resetear TODO (incluyendo acceso) - para debugging */
   const handleFullReset = () => {
-    console.log('🔄 Reset completo...');
     setHasAccess(false);
     setCredits(0);
+    setPurchaseId(null);
     setResult(null);
     setSelectedFile(null);
     setDemoAsked(false);
     setDemoQuestion('');
     setSavedDemoQuestion('');
     if (typeof window !== 'undefined') {
-      window.localStorage.removeItem('patternlabs_access');
+      window.localStorage.removeItem('patternlabs_purchase');
       window.localStorage.removeItem('patternlabs_result');
       window.localStorage.removeItem('patternlabs_chat_history');
-      console.log('🗑️ localStorage limpiado completamente');
     }
     setStatus('✅ Estado reiniciado completamente.');
-  };
-
-  /** 🔧 Botón dev para simular pago exitoso */
-  const handleSimulatePurchase = () => {
-    setHasAccess(true);
-    setCredits(3);
-    setStatus('✅ [DEV] Pago simulado. Tienes 3 preguntas con la IA.');
   };
 
   const consumeCredit = () => {
@@ -873,10 +879,6 @@ export default function Home() {
             <div className="space-y-4 pt-2">
               {!showFileInput ? (
                 <div className="space-y-3">
-                  {/* Social proof arriba del CTA */}
-                  <p className="text-center text-sm text-white/70">
-                    🔥 12,483 chats analizados esta semana
-                  </p>
                   <button
                     type="button"
                     onClick={openUploadModal}
@@ -979,42 +981,6 @@ export default function Home() {
                 </div>
               )}
 
-              {/* Testimonial preview MOBILE - clickable */}
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById('social-proof');
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="lg:hidden w-full text-left p-4 rounded-xl bg-gradient-to-br from-slate-900/80 to-slate-950/80 border border-slate-800 hover:border-amber-500/40 transition-all relative overflow-hidden group"
-              >
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="flex -space-x-2">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold">M</div>
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-cyan-500 border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold">J</div>
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold">A</div>
-                    <div className="w-8 h-8 rounded-full bg-slate-700 border-2 border-slate-900 flex items-center justify-center text-[9px] font-medium text-slate-400">+2K</div>
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    {[1,2,3,4,5].map(i => (
-                      <svg key={i} className="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
-                    ))}
-                    <span className="text-xs text-slate-400 ml-1 font-semibold">4.9</span>
-                  </div>
-                </div>
-                <p className="text-sm text-slate-300 italic leading-relaxed">"La IA me dio datos que ni yo había notado..."</p>
-                <div className="flex items-center justify-between mt-2">
-                  <p className="text-xs text-slate-500">+2,000 usuarios satisfechos</p>
-                  <span className="text-xs text-amber-400 font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                    Ver historias
-                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </span>
-                </div>
-              </button>
 
               {/* Botones dev para probar el flujo */}
               {isDev && (
@@ -1029,32 +995,11 @@ export default function Home() {
                     </svg>
                     Reset
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleSimulatePurchase}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-xs text-emerald-300 hover:bg-emerald-500/30 transition-colors"
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    Simular pago
-                  </button>
                 </div>
               )}
 
               {/* ========== NAVEGACIÓN STICKY - Lo que nos hace únicos ========== */}
               <div className="hidden lg:block mt-12 sticky top-8">
-                {/* Stats impactantes */}
-                <div className="mb-6 grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 border border-emerald-500/30">
-                    <p className="text-2xl font-black text-emerald-300">47K+</p>
-                    <p className="text-[10px] text-slate-400 font-medium">Chats analizados</p>
-                  </div>
-                  <div className="p-3 rounded-xl bg-gradient-to-br from-purple-500/10 to-fuchsia-500/10 border border-purple-500/30">
-                    <p className="text-2xl font-black text-purple-300">132K+</p>
-                    <p className="text-[10px] text-slate-400 font-medium">Preguntas a la IA</p>
-                  </div>
-                </div>
 
                 {/* Section header con estilo premium */}
                 <div className="flex items-center gap-2 mb-5">
@@ -1087,24 +1032,6 @@ export default function Home() {
                     <div className="relative text-purple-400 group-hover:translate-x-1 transition-transform">→</div>
                   </button>
 
-                  {/* Card 2 - Ejemplos reales */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const el = document.getElementById('real-examples');
-                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    className="w-full flex items-center gap-3 text-left p-3.5 rounded-2xl bg-slate-800/40 border border-slate-700/50 hover:bg-slate-800/60 hover:border-slate-600 transition-all duration-300 group backdrop-blur-sm"
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center shadow-lg group-hover:scale-105 group-hover:-rotate-3 transition-all duration-300">
-                      <span className="text-xl">💬</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-slate-100">Casos reales</p>
-                      <p className="text-xs text-slate-400">Mira análisis de otros usuarios</p>
-                    </div>
-                    <div className="text-slate-500 group-hover:translate-x-1 group-hover:text-slate-400 transition-all">→</div>
-                  </button>
 
                   {/* Card 3 - Cómo funciona */}
                   <button
@@ -1145,43 +1072,6 @@ export default function Home() {
                   </button>
                 </div>
 
-                {/* Testimonial preview - CLICKABLE para ir a la sección completa */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const el = document.getElementById('social-proof');
-                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className="mt-6 w-full text-left p-4 rounded-xl bg-gradient-to-br from-slate-900/80 to-slate-950/80 border border-slate-800 hover:border-amber-500/40 hover:bg-slate-900/90 transition-all relative overflow-hidden group cursor-pointer"
-                >
-                  <div className="absolute top-2 right-3 text-4xl text-slate-800 font-serif leading-none">"</div>
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="flex -space-x-2">
-                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold">M</div>
-                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-400 to-cyan-500 border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold">J</div>
-                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold">A</div>
-                      <div className="w-7 h-7 rounded-full bg-slate-700 border-2 border-slate-900 flex items-center justify-center text-[9px] font-medium text-slate-400">+2K</div>
-                    </div>
-                    <div className="flex items-center gap-0.5">
-                      {[1,2,3,4,5].map(i => (
-                        <svg key={i} className="w-3 h-3 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                        </svg>
-                      ))}
-                      <span className="text-[10px] text-slate-500 ml-1">4.9</span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-300 italic leading-relaxed relative z-10">"Le pregunté si él estaba más enamorado que yo. La IA me dio datos que ni yo había notado."</p>
-                  <div className="flex items-center justify-between mt-2">
-                    <p className="text-[10px] text-emerald-400/80 font-medium">— María, CDMX · hace 2 días</p>
-                    <span className="text-[10px] text-amber-400 font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                      Ver más historias
-                      <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </span>
-                  </div>
-                </button>
 
                 {/* Badge de confianza */}
                 <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-slate-500">
@@ -1196,37 +1086,6 @@ export default function Home() {
           {/* Columna derecha: mockup estático SOLO si aún no hay reporte - OCULTO EN DESKTOP */}
           {/* Espacio reservado para móvil - el ejemplo principal está más abajo */}
 
-          {/* Testimonios para DESKTOP - Solo visible en lg+ */}
-          {!result && (
-            <div className="hidden lg:flex flex-col gap-5 max-w-md flex-1">
-              {/* Testimonio 1 */}
-              <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6 relative shadow-lg">
-                <span className="absolute top-3 left-4 text-4xl text-emerald-400/30 font-serif leading-none">"</span>
-                <p className="text-sm text-slate-200 italic pl-6 pr-2 leading-relaxed">
-                  No tenía idea de que yo siempre iniciaba las peleas de noche
-                </p>
-                <p className="text-xs text-cyan-400 font-medium mt-3 pl-6">— Ana, 26 años</p>
-              </div>
-
-              {/* Testimonio 2 */}
-              <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6 relative shadow-lg">
-                <span className="absolute top-3 left-4 text-4xl text-emerald-400/30 font-serif leading-none">"</span>
-                <p className="text-sm text-slate-200 italic pl-6 pr-2 leading-relaxed">
-                  Nos ayudó a ver que sí estábamos bien, solo necesitábamos hablar más
-                </p>
-                <p className="text-xs text-cyan-400 font-medium mt-3 pl-6">— Carlos, 31 años</p>
-              </div>
-
-              {/* Testimonio 3 */}
-              <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6 relative shadow-lg">
-                <span className="absolute top-3 left-4 text-4xl text-emerald-400/30 font-serif leading-none">"</span>
-                <p className="text-sm text-slate-200 italic pl-6 pr-2 leading-relaxed">
-                  Lo mandé al grupo de amigas y TODAS lo usaron
-                </p>
-                <p className="text-xs text-cyan-400 font-medium mt-3 pl-6">— Valentina, 24 años</p>
-              </div>
-            </div>
-          )}
           </>
           )}
         </div>
@@ -1407,7 +1266,7 @@ export default function Home() {
                     className="mt-1.5 text-[11px] font-bold text-purple-300 hover:text-purple-200 flex items-center gap-1 transition-colors"
                   >
                     <span>🚀</span>
-                    <span>Desbloquea Pro para analizar los millones de caracteres de tu chat completo →</span>
+                    <span>Desbloquea Pro: 8 patrones con evidencia + 3 preguntas a la IA →</span>
                   </button>
                 </div>
               )}
@@ -1684,246 +1543,22 @@ export default function Home() {
                       </div>
                     </div>
 
-                    {/* INSIGHTS BLOQUEADOS - VERSIÓN COMPACTA - CLICKEABLES */}
-                    <div className="mt-4 flex gap-3">
-                      <div
-                        className="flex-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 relative cursor-pointer hover:border-emerald-500/60 hover:bg-emerald-500/15 transition-all group"
-                        onClick={() => handleLockedPatternClick('3 Fortalezas de tu relación')}
+
+                    {/* CTA para desbloquear (antes aquí se simulaba una respuesta de la IA) */}
+                    <div id="unlock-cta" className="mt-6 rounded-2xl border border-purple-500/40 bg-gradient-to-br from-purple-950/60 to-slate-900/80 p-5 text-center">
+                      <p className="text-base font-bold text-white">Desbloquea tu análisis Pro</p>
+                      <p className="mt-1 text-sm text-slate-300">
+                        8 patrones con evidencia de tu chat, fortalezas, áreas de atención y 3 preguntas a la IA sobre tu conversación.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleCheckoutSingle}
+                        disabled={isPaying}
+                        className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-6 py-3.5 text-base font-bold text-slate-950 shadow-lg shadow-emerald-500/30 transition hover:opacity-90 disabled:opacity-60"
                       >
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-emerald-400 text-sm">✓</span>
-                          <p className="text-xs font-bold text-emerald-300">3 Fortalezas detectadas</p>
-                        </div>
-                        <p className="text-[10px] text-slate-400">Comunicación, resolución de conflictos...</p>
-                        <span className="absolute top-2 right-2 text-[9px] text-purple-400 group-hover:text-purple-300">🔒 Pro</span>
-                      </div>
-                      <div
-                        className="flex-1 rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 relative cursor-pointer hover:border-amber-500/60 hover:bg-amber-500/15 transition-all group"
-                        onClick={() => handleLockedPatternClick('2 Áreas de atención en tu relación')}
-                      >
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-amber-400 text-sm">⚠</span>
-                          <p className="text-xs font-bold text-amber-300">2 Áreas de atención</p>
-                        </div>
-                        <p className="text-[10px] text-slate-400">Silencios, desequilibrio en inicio...</p>
-                        <span className="absolute top-2 right-2 text-[9px] text-purple-400 group-hover:text-purple-300">🔒 Pro</span>
-                      </div>
-                    </div>
-
-                    {/* CHAT IA INTERACTIVO - PREGUNTA GRATIS - OPTIMIZADO PARA CONVERSIÓN */}
-                    <div className="mt-6 rounded-2xl border border-purple-500/40 bg-gradient-to-br from-purple-950/60 to-slate-900/80 p-5 relative overflow-hidden">
-                      <div className="absolute -top-10 -right-10 w-40 h-40 bg-purple-500/30 rounded-full blur-3xl pointer-events-none" />
-
-                      <div className="relative z-10">
-                        {/* Header con contexto de mensajes analizados */}
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-purple-500/40">
-                            <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                            </svg>
-                          </div>
-                          <div className="flex-1">
-                            <p className="text-sm font-bold text-white">Pregúntale lo que quieras a la IA</p>
-                            <p className="text-xs text-purple-300">
-                              {demoAsked
-                                ? `🔮 Analizó ${result.length.toLocaleString()} caracteres para responder`
-                                : 'La IA leyó tu conversación completa'
-                              }
-                            </p>
-                          </div>
-                          {!demoAsked && (
-                            <div className="px-3 py-1 rounded-full bg-purple-500/20 border border-purple-500/40">
-                              <span className="text-[10px] font-bold text-purple-300">✨ PRO</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Estado: Input para hacer pregunta */}
-                        {!demoAsked && !demoLoading && (
-                          <>
-                            {/* Sugerencias clickeables */}
-                            <div className="mb-3 flex flex-wrap gap-2">
-                              {[
-                                "¿Me quiere de verdad?",
-                                "¿Quién está más enganchado?",
-                                "¿Debería preocuparme?",
-                              ].map((q, i) => (
-                                <button
-                                  key={i}
-                                  type="button"
-                                  onClick={() => setDemoQuestion(q)}
-                                  className="px-3 py-1.5 rounded-full bg-slate-800/80 border border-purple-500/30 text-xs text-slate-300 hover:border-purple-500/60 hover:bg-slate-700/80 transition-all"
-                                >
-                                  "{q}"
-                                </button>
-                              ))}
-                            </div>
-
-                            {/* Input */}
-                            <div className="flex gap-2">
-                              <input
-                                type="text"
-                                value={demoQuestion}
-                                onChange={(e) => setDemoQuestion(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && handleDemoAsk()}
-                                className="flex-1 rounded-xl border border-purple-500/30 bg-slate-900/80 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50"
-                                placeholder="Escribe tu pregunta aquí..."
-                              />
-                              <button
-                                type="button"
-                                onClick={handleDemoAsk}
-                                disabled={!demoQuestion.trim()}
-                                className="px-5 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-500 text-sm font-bold text-white shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                Preguntar
-                              </button>
-                            </div>
-                          </>
-                        )}
-
-                        {/* Estado: Loading dramático */}
-                        {demoLoading && (
-                          <div className="py-6">
-                            <div className="flex justify-end mb-3">
-                              <div className="rounded-xl rounded-tr-sm bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2.5 shadow-lg max-w-[85%]">
-                                <p className="text-sm font-bold text-slate-950">"{savedDemoQuestion}"</p>
-                              </div>
-                            </div>
-                            <div className="flex justify-start">
-                              <div className="flex items-center gap-3 px-5 py-4 rounded-xl bg-purple-950/60 border border-purple-500/40">
-                                <div className="flex gap-1">
-                                  <div className="w-2.5 h-2.5 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
-                                  <div className="w-2.5 h-2.5 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
-                                  <div className="w-2.5 h-2.5 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
-                                </div>
-                                <span className="text-sm text-purple-200">Analizando {result.length.toLocaleString()} caracteres...</span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* ========================================== */}
-                        {/* RESPUESTA BLURREADA - SUPER CONVERSIÓN */}
-                        {/* ========================================== */}
-                        {demoAsked && !demoLoading && (
-                          <div className="space-y-4">
-                            {/* Pregunta del usuario */}
-                            <div className="flex justify-end">
-                              <div className="rounded-xl rounded-tr-sm bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2.5 shadow-lg max-w-[85%]">
-                                <p className="text-sm font-bold text-slate-950">"{savedDemoQuestion}"</p>
-                              </div>
-                            </div>
-
-                            {/* MEGA CARD DE CONVERSIÓN */}
-                            <div id="unlock-cta" className="rounded-3xl border-2 border-purple-500/60 bg-gradient-to-br from-slate-900 via-purple-950/40 to-slate-900 shadow-[0_0_60px_rgba(168,85,247,0.3)] overflow-hidden relative">
-                              {/* Glow animado de fondo */}
-                              <div className="absolute inset-0 bg-gradient-to-r from-purple-500/10 via-fuchsia-500/10 to-purple-500/10 animate-gradient" />
-
-                              {/* Contenido blurreado - más dramático */}
-                              <div className="p-5 relative">
-                                <div className="space-y-3 select-none">
-                                  <p className="text-base text-slate-200" style={{ filter: 'blur(2px)', opacity: 0.9 }}>
-                                    <strong className="text-white text-lg">Según el análisis de tu conversación,</strong> tu relación muestra señales de...
-                                  </p>
-                                  <div className="flex items-center gap-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40" style={{ filter: 'blur(3px)' }}>
-                                    <span className="text-3xl font-black text-rose-400">73%</span>
-                                    <span className="text-sm text-rose-200">de inversión emocional detectada</span>
-                                  </div>
-                                  <p className="text-sm text-slate-300" style={{ filter: 'blur(4px)' }}>
-                                    • El patrón principal muestra una dinámica de apego que...
-                                  </p>
-                                </div>
-                                {/* Overlay gradient */}
-                                <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/95 to-slate-900/60 pointer-events-none" />
-                              </div>
-
-                              {/* ====== ZONA DE CONVERSIÓN - MÁXIMO IMPACTO ====== */}
-                              <div className="px-5 pb-6 pt-2 relative z-10">
-                                {/* Header de desbloqueo */}
-                                <div className="text-center mb-5">
-                                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 mb-3">
-                                    <span className="relative flex h-2 w-2">
-                                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                    </span>
-                                    <span className="text-sm font-bold text-emerald-300">Tu respuesta está lista</span>
-                                  </div>
-                                  <h3 className="text-xl font-extrabold text-white mb-1">Desbloquea tu análisis PRO</h3>
-                                </div>
-
-                                {/* BENEFICIOS - CARDS GRANDES Y LLAMATIVAS */}
-                                <div className="grid grid-cols-3 gap-3 mb-5">
-                                  {/* Card 1: Respuesta */}
-                                  <div className="flex flex-col items-center p-3 rounded-xl bg-gradient-to-b from-purple-500/20 to-purple-500/5 border border-purple-500/40 shadow-lg shadow-purple-500/10">
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-purple-500/30 mb-2">
-                                      <span className="text-xl">💬</span>
-                                    </div>
-                                    <span className="text-xs font-bold text-white text-center">Respuesta</span>
-                                    <span className="text-[10px] text-purple-300 text-center">completa</span>
-                                  </div>
-
-                                  {/* Card 2: Preguntas IA */}
-                                  <div className="flex flex-col items-center p-3 rounded-xl bg-gradient-to-b from-cyan-500/20 to-cyan-500/5 border border-cyan-500/40 shadow-lg shadow-cyan-500/10">
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-500/30 mb-2">
-                                      <span className="text-xl">🎯</span>
-                                    </div>
-                                    <span className="text-xs font-bold text-white text-center">3 preguntas</span>
-                                    <span className="text-[10px] text-cyan-300 text-center">a la IA</span>
-                                  </div>
-
-                                  {/* Card 3: Patrones */}
-                                  <div className="flex flex-col items-center p-3 rounded-xl bg-gradient-to-b from-emerald-500/20 to-emerald-500/5 border border-emerald-500/40 shadow-lg shadow-emerald-500/10">
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center shadow-lg shadow-emerald-500/30 mb-2">
-                                      <span className="text-xl">📊</span>
-                                    </div>
-                                    <span className="text-xs font-bold text-white text-center">8 patrones</span>
-                                    <span className="text-[10px] text-emerald-300 text-center">detectados</span>
-                                  </div>
-                                </div>
-
-                                {/* BOTÓN CTA MEGA */}
-                                <button
-                                  onClick={handleCheckoutSingle}
-                                  disabled={isPaying}
-                                  className="w-full inline-flex flex-col items-center justify-center gap-1 rounded-2xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-400 px-6 py-5 font-extrabold text-slate-950 hover:shadow-[0_0_40px_rgba(52,211,153,0.6)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-emerald-500/50 disabled:opacity-60 relative overflow-hidden group btn-glow"
-                                >
-                                  <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/50 to-transparent" />
-                                  <span className="relative z-10 flex items-center gap-2 text-xl">
-                                    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                    </svg>
-                                    {isPaying ? 'Procesando...' : 'Ver mi análisis — $149'}
-                                  </span>
-                                  <span className="relative z-10 text-sm font-medium text-slate-700/80 line-through">$99 MXN</span>
-                                </button>
-
-                                {/* Trust badges */}
-                                <div className="mt-4 flex items-center justify-center gap-4 text-xs text-slate-400">
-                                  <span className="flex items-center gap-1.5">
-                                    <svg className="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                    </svg>
-                                    <span>Pago único</span>
-                                  </span>
-                                  <span className="flex items-center gap-1.5">
-                                    <svg className="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-                                    </svg>
-                                    <span>100% seguro</span>
-                                  </span>
-                                  <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-                                    <span className="relative flex h-2 w-2">
-                                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                    </span>
-                                    847 análisis hoy
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                        {isPaying ? 'Abriendo pago seguro…' : 'Desbloquear por MX$149'}
+                      </button>
+                      <p className="mt-2 text-xs text-slate-400">Pago único · Sin suscripciones · Pago seguro con Stripe</p>
                     </div>
 
                   </>
@@ -1965,28 +1600,25 @@ export default function Home() {
               </div>
             )}
 
-            {/* Chat sobre el reporte - Temporarily disabled */}
-            {/* <div className="border-t border-slate-800 pt-6 chat-input-container">
-              <ChatBox
-                analysis={result.rawAnalysis ?? ''}
-                fullChat={result.fullChat ?? ''}
-                chatStats={result.chatStats}
-                hasAccess={hasAccess}
-                credits={credits}
-                onConsumeCredit={consumeCredit}
-                onUnlockClick={handleCheckoutSingle}
-                onNewChat={() => {
-                  setResult(null);
-                  setSelectedFile(null);
-                  setDemoAsked(false);
-                  setDemoQuestion('');
-                  setSavedDemoQuestion('');
-                  setHasAccess(false);
-                  setCredits(0);
-                  window.localStorage.removeItem('patternlabs_access');
-                }}
-              />
-            </div> */}
+            {/* Preguntas a la IA: el servidor valida la compra y descuenta cada pregunta */}
+            {hasAccess && result.version === 'full' && (
+              <div className="border-t border-slate-800 pt-6">
+                <ChatBox
+                  file={selectedFile}
+                  sessionId={purchaseId}
+                  analysis={JSON.stringify({
+                    patternScore: result.patternScore,
+                    patterns: result.patterns,
+                    tlDr: result.tlDr,
+                    strengths: result.strengths,
+                    areasToWatch: result.areasToWatch,
+                  })}
+                  chatStats={result.chatStats}
+                  questionsLeft={credits}
+                  onQuestionsLeft={setCredits}
+                />
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -2101,144 +1733,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ========== SOCIAL PROOF SECTION ========== */}
-      <section id="social-proof" className="mx-auto mt-10 mb-10 max-w-6xl px-6">
-        <div className="rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900/80 to-slate-950/90 p-8 md:p-12 relative overflow-hidden">
-          {/* Orbes de fondo */}
-          <div className="absolute top-0 left-1/4 w-[400px] h-[400px] bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 right-1/4 w-[350px] h-[350px] bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10">
-            {/* Stats Row - Counters animados */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12">
-              <div className="text-center p-4 rounded-2xl bg-slate-900/50 border border-slate-800">
-                <p className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 animate-pulse">
-                  47K+
-                </p>
-                <p className="text-sm text-slate-400 mt-1">Chats analizados</p>
-              </div>
-              <div className="text-center p-4 rounded-2xl bg-slate-900/50 border border-slate-800">
-                <p className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-400 animate-pulse" style={{animationDelay: '0.2s'}}>
-                  132K+
-                </p>
-                <p className="text-sm text-slate-400 mt-1">Preguntas a la IA</p>
-              </div>
-              <div className="text-center p-4 rounded-2xl bg-slate-900/50 border border-slate-800">
-                <p className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-400 animate-pulse" style={{animationDelay: '0.4s'}}>
-                  4.9★
-                </p>
-                <p className="text-sm text-slate-400 mt-1">Satisfacción</p>
-              </div>
-              <div className="text-center p-4 rounded-2xl bg-slate-900/50 border border-slate-800">
-                <p className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-sky-400 animate-pulse" style={{animationDelay: '0.6s'}}>
-                  30s
-                </p>
-                <p className="text-sm text-slate-400 mt-1">Tiempo promedio</p>
-              </div>
-            </div>
-
-            {/* Testimonials */}
-            <div className="text-center mb-8">
-              <h3 className="text-2xl font-bold text-white mb-2">Lo que dicen nuestros usuarios</h3>
-              <p className="text-sm text-slate-400">Historias reales de personas que usaron Pattern Labs AI</p>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-6">
-              {/* Testimonial 1 */}
-              <div className="rounded-2xl bg-gradient-to-br from-slate-900/80 to-slate-950/80 border border-slate-800 p-5 hover:border-purple-500/30 transition-colors">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 flex items-center justify-center text-white font-bold text-sm">
-                    M
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">María G.</p>
-                    <p className="text-xs text-slate-500">CDMX · hace 2 días</p>
-                  </div>
-                  <div className="ml-auto flex gap-0.5">
-                    {[1,2,3,4,5].map(i => (
-                      <svg key={i} className="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
-                    ))}
-                  </div>
-                </div>
-                <p className="text-sm text-slate-300 leading-relaxed italic">
-                  "Le pregunté si él estaba más enamorado que yo. La IA me dio datos que ni yo había notado: yo inicio el 84% de las conversaciones."
-                </p>
-                <div className="mt-3 pt-3 border-t border-slate-800">
-                  <span className="text-[10px] text-emerald-400 font-medium">✓ Pareja de 3 años · 28k mensajes</span>
-                </div>
-              </div>
-
-              {/* Testimonial 2 */}
-              <div className="rounded-2xl bg-gradient-to-br from-slate-900/80 to-slate-950/80 border border-slate-800 p-5 hover:border-purple-500/30 transition-colors">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-cyan-500 flex items-center justify-center text-white font-bold text-sm">
-                    J
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Jorge L.</p>
-                    <p className="text-xs text-slate-500">Monterrey · hace 5 días</p>
-                  </div>
-                  <div className="ml-auto flex gap-0.5">
-                    {[1,2,3,4,5].map(i => (
-                      <svg key={i} className="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
-                    ))}
-                  </div>
-                </div>
-                <p className="text-sm text-slate-300 leading-relaxed italic">
-                  "Descubrí que nuestras peleas siempre empiezan después de las 11pm. Ahora evitamos hablar temas importantes de noche."
-                </p>
-                <div className="mt-3 pt-3 border-t border-slate-800">
-                  <span className="text-[10px] text-emerald-400 font-medium">✓ Casados 5 años · 52k mensajes</span>
-                </div>
-              </div>
-
-              {/* Testimonial 3 */}
-              <div className="rounded-2xl bg-gradient-to-br from-slate-900/80 to-slate-950/80 border border-slate-800 p-5 hover:border-purple-500/30 transition-colors">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white font-bold text-sm">
-                    A
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Ana P.</p>
-                    <p className="text-xs text-slate-500">Guadalajara · hace 1 semana</p>
-                  </div>
-                  <div className="ml-auto flex gap-0.5">
-                    {[1,2,3,4,5].map(i => (
-                      <svg key={i} className={`w-3.5 h-3.5 ${i <= 4 ? 'text-amber-400' : 'text-slate-600'}`} fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
-                    ))}
-                  </div>
-                </div>
-                <p className="text-sm text-slate-300 leading-relaxed italic">
-                  "Me ayudó a ver que él sí muestra cariño, solo que de forma diferente. La IA me dio ejemplos exactos de su chat."
-                </p>
-                <div className="mt-3 pt-3 border-t border-slate-800">
-                  <span className="text-[10px] text-emerald-400 font-medium">✓ Novios 1 año · 8k mensajes</span>
-                </div>
-              </div>
-            </div>
-
-            {/* CTA */}
-            <div className="mt-10 text-center">
-              <button
-                type="button"
-                onClick={openUploadModal}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-8 py-4 text-base font-bold text-white shadow-xl shadow-purple-500/30 hover:shadow-purple-500/50 hover:scale-[1.02] active:scale-[0.98] transition-all"
-              >
-                <span>Analiza tu chat ahora</span>
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* Divider luminoso */}
       <div className="h-px w-full bg-gradient-to-r from-fuchsia-500/40 via-purple-500/40 to-cyan-300/40 mt-16" />
@@ -2341,7 +1835,7 @@ export default function Home() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-lg font-bold text-purple-200">Ejemplo de conversación real</h4>
+                  <h4 className="text-lg font-bold text-purple-200">Ejemplo ilustrativo (no es un chat real)</h4>
                   <p className="text-sm text-slate-400">Así puedes hablar con la IA sobre tu relación</p>
                 </div>
               </div>
@@ -2704,7 +2198,7 @@ export default function Home() {
                       {isPaying ? 'Redirigiendo a pago...' : 'Desbloquear análisis pro'}
                     </button>
                     <p className="text-[10px] text-center text-slate-500 mt-3">
-                      Pago seguro con Stripe · Satisfacción garantizada
+                      Pago seguro con Stripe
                     </p>
                   </>
                 )}
@@ -3195,7 +2689,7 @@ export default function Home() {
       {/* Footer simple */}
       <footer className="border-t border-slate-900/80 bg-slate-950/90">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-6 py-4 text-[11px] text-slate-500 sm:flex-row">
-          <span>© 2025 Pattern Labs AI. All rights reserved.</span>
+          <span>© 2026 Pattern Labs AI. All rights reserved.</span>
           <div className="flex gap-4">
             <button
               className="hover:text-slate-300"
@@ -3247,7 +2741,7 @@ export default function Home() {
       )}
 
       {/* ========== MOBILE STICKY CTA BAR - POST-PREGUNTA (CONVERSIÓN) - REENCUADRE VALOR ========== */}
-      {!hasAccess && result && demoAsked && (
+      {!hasAccess && result && (
         <div className="fixed bottom-0 left-0 right-0 z-50 lg:hidden">
           {/* Gradient fade */}
           <div className="h-8 bg-gradient-to-t from-slate-950 to-transparent" />
@@ -3260,9 +2754,9 @@ export default function Home() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                   </span>
-                  Tu análisis Pro está listo
+                  Desbloquea tu análisis Pro
                 </p>
-                <p className="text-[10px] text-purple-300">Respuesta + 2 preguntas + patrones</p>
+                <p className="text-[10px] text-purple-300">8 patrones + 3 preguntas a la IA</p>
               </div>
               <button
                 type="button"
@@ -3276,7 +2770,6 @@ export default function Home() {
                   </svg>
                   {isPaying ? '...' : '$149'}
                 </span>
-                <span className="text-[9px] text-slate-600 line-through">$99</span>
               </button>
             </div>
           </div>
@@ -3287,7 +2780,7 @@ export default function Home() {
       {!hasAccess && !result && !demoAsked && (
         <div className="h-20 lg:hidden" />
       )}
-      {!hasAccess && result && demoAsked && (
+      {!hasAccess && result && (
         <div className="h-24 lg:hidden" />
       )}
 
@@ -3712,13 +3205,13 @@ export default function Home() {
                     <svg className="w-4 h-4 text-emerald-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
-                    Respuesta a tu pregunta
+                    Evidencia con citas de tu chat
                   </p>
                   <p className="text-sm text-slate-300 flex items-center gap-2">
                     <svg className="w-4 h-4 text-emerald-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
-                    2 preguntas adicionales a la IA
+                    3 preguntas a la IA sobre tu chat
                   </p>
                   <p className="text-sm text-slate-300 flex items-center gap-2">
                     <svg className="w-4 h-4 text-emerald-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -3731,9 +3224,6 @@ export default function Home() {
 
               {/* Anchor pricing */}
               <div className="text-center mb-4">
-                <p className="text-sm text-white/60">
-                  Total valor: <span className="line-through">$299 MXN</span> → Tú pagas: <span className="text-emerald-400 font-bold">$149 MXN</span>
-                </p>
               </div>
 
               {/* CTA */}
