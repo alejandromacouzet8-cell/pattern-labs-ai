@@ -154,7 +154,12 @@ export function ExportStep({
           }}
           className="mt-[2px] h-6 w-6 shrink-0 accent-[#eeff41]"
         />
-        <span>{t.adult}</span>
+        <span>
+          {t.adult}{" "}
+          <Link href={href(locale, "privacy")} target="_blank" className="font-semibold text-papel underline underline-offset-4">
+            {t.adultPrivacy}
+          </Link>
+        </span>
       </label>
       {needAdult ? (
         <p role="alert" className="mt-2 text-[15px] font-semibold text-roja">

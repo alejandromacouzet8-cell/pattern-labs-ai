@@ -129,7 +129,7 @@ export const es = {
       },
       {
         q: "¿Y si el reporte no me sirve?",
-        a: "Escríbenos en los primeros 7 días y te devolvemos tu dinero.",
+        a: "Escríbenos en los primeros 14 días y te devolvemos tu dinero.",
       },
       {
         q: "¿Esto reemplaza a un psicólogo?",
@@ -198,7 +198,7 @@ export const es = {
     stepsIos: [
       "Abre el chat y toca el **nombre de arriba**.",
       "Baja hasta el final y toca **Exportar chat**.",
-      "Elige **Sin archivos**. No necesitamos fotos ni audios.",
+      "Elige la opción **sin archivos multimedia**. No necesitamos fotos ni audios.",
       "Toca **Guardar en Archivos** y vuelve aquí.",
     ],
     stepsAndroid: [
@@ -207,8 +207,9 @@ export const es = {
       "Elige **Sin archivos**. No necesitamos fotos ni audios.",
       "Guárdalo en **Drive o Archivos** y vuelve aquí.",
     ],
-    adult: "Tengo 18 años o más y este chat es mío (yo participo en él).",
-    adultRequired: "Para continuar confirma que eres mayor de edad y que participas en el chat.",
+    adult: "Tengo 18 años o más, participo en este chat y acepto que una muestra sin nombres se envíe a la IA para armar mi análisis.",
+    adultPrivacy: "Leer el aviso de privacidad",
+    adultRequired: "Para continuar marca la casilla: confirma que eres mayor de edad, que participas en el chat y que aceptas el envío de la muestra.",
     pick: "Elegir mi archivo",
     pickNote: "Acepta el .zip de iPhone y el .txt de Android.",
     drop: "Suelta tu archivo aquí",
@@ -607,7 +608,8 @@ export const es = {
 
   shared: {
     title: "Alguien te compartió su Wrapped",
-    body: "Su chat es de “{archetype}”. ¿De qué es el tuyo?",
+    question: "¿De qué es el tuyo?",
+    body: "Su chat de WhatsApp es de “{archetype}”. Sube el tuyo y descubre tu arquetipo. Gratis.",
     score: "Pattern Score {score}",
   },
 

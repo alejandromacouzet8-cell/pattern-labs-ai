@@ -131,7 +131,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
     const params = new URLSearchParams(window.location.search);
     const sid = params.get("session_id");
     const wasCanceled = params.get("pago") === "cancelado";
-    const m = params.get("m");
+    const m = params.get("m") ?? params.get("mode");
     if (m && isMode(m) && m !== "grupo") {
       urlMode.current = m;
       setMode(m);

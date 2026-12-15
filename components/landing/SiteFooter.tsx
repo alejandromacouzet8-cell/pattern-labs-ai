@@ -20,6 +20,9 @@ export function SiteFooter({ lang, dict }: { lang: Locale; dict: Dict }) {
           <Link href={href(lang, "method")} className={link}>
             {dict.nav.method}
           </Link>
+          <Link href={href(lang, "guides")} className={link}>
+            {dict.nav.guides}
+          </Link>
           {email ? (
             <a href={`mailto:${email}`} className={link}>
               {dict.landing.footerContact}

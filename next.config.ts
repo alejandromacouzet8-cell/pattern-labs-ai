@@ -23,6 +23,7 @@ const ALIASES: Array<[string, string]> = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   turbopack: { root: __dirname },
+  experimental: { globalNotFound: true },
   // Las tipografías de las tarjetas (next/og) se leen del disco: hay que incluirlas en el despliegue.
   outputFileTracingIncludes: {
     "/api/og": ["./assets/og-fonts/*"],
