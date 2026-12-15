@@ -81,7 +81,8 @@ export function initial(name: string): string {
 
 /** Convierte "Persona A" de vuelta al nombre real, solo en el dispositivo. */
 export function deanonymize(text: string, participants: string[], self: number | null = null, you = "tú"): string {
-  return text.replace(/\b[Pp]ersona\s+([A-Z]|P\d{1,3})\b/g, (match, id: string) => {
+  // La IA puede traducir el alias al idioma del reporte ("Person A", "Pessoa A").
+  return text.replace(/\b(?:[Pp]ersona|[Pp]erson|[Pp]essoa)\s+([A-Z]|P\d{1,3})\b/g, (match, id: string) => {
     const index = id.length === 1 ? id.charCodeAt(0) - 65 : Number.parseInt(id.slice(1), 10) - 1;
     if (index < 0 || index >= participants.length) return match;
     if (self !== null && index === self) return you;

@@ -55,11 +55,10 @@ export function makePeople(bundle: AnalysisBundle, self: number | null, dict: Di
 
 /** Devuelve el reporte con los nombres reales en lugar de "Persona A". Solo pasa en el dispositivo. */
 export function localizeReport(report: Report, participants: string[], self: number | null, you: string): Report {
-  const fix = (s: string) => {
-    const out = deanonymize(s, participants, self, you);
-    // "tú" al inicio de una frase va con mayúscula
-    return out.replace(/(^|[.!?…]\s+)([¿¡]?)tú(?=[\s,.;:!?]|$)/g, (_m, pre: string, open: string) => `${pre}${open}Tú`);
-  };
+  // "tú" (o "you", "você") al inicio de una frase va con mayúscula.
+  const cap = you.charAt(0).toLocaleUpperCase() + you.slice(1);
+  const startRe = new RegExp(`(^|[.!?…]\\s+)([¿¡]?)${you.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[\\s,.;:!?]|$)`, "g");
+  const fix = (s: string) => deanonymize(s, participants, self, you).replace(startRe, (_m, pre: string, open: string) => `${pre}${open}${cap}`);
   const lines: Report["lines"] = {};
   for (const [k, v] of Object.entries(report.lines)) if (typeof v === "string") lines[k as keyof Report["lines"]] = fix(v);
   return {

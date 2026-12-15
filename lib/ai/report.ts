@@ -283,7 +283,7 @@ export function buildReport(raw: unknown, p: AnalysisPayload): Report {
     const title = clean(item?.title, 90);
     if (!title) continue;
     const category: PatternCategory = CATEGORIES.has(item?.category) ? item.category : "dinamica";
-    const aboutRaw = clean(item?.about, 12).replace(/^persona\s+/i, "");
+    const aboutRaw = clean(item?.about, 12).replace(/^(?:persona|person|pessoa)\s+/i, "");
     const about = /^([A-Z]|P\d{1,3})$/.test(aboutRaw) ? aboutRaw : /grupo|group/i.test(aboutRaw) ? "grupo" : "ambos";
     const body = clean(item?.body, 520);
     const index = patterns.length;
