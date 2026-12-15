@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# plantilla de variables (sí se versiona)
+!.env.example
+
+# pruebas locales
+/tmp-e2e/
+/test-results/

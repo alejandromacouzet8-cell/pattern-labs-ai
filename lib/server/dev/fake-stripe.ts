@@ -65,7 +65,8 @@ export const fakeStripe = {
         metadata?: Meta;
         success_url?: string;
         cancel_url?: string;
-        line_items?: Array<{ price_data?: { currency?: string; unit_amount?: number }; quantity?: number }>;
+        line_items?: Array<{ price?: string; price_data?: { currency?: string; unit_amount?: number }; quantity?: number }>;
+        [key: string]: unknown;
       }) {
         const s = store();
         const id = `cs_test_fake${rand(40)}`;
@@ -113,6 +114,15 @@ export const fakeStripe = {
         mergeMeta(session.metadata, params.metadata);
         return { ...session };
       },
+      async list(params: { payment_intent?: string }) {
+        const data = [...store().sessions.values()].filter((s) => s.payment_intent === params.payment_intent);
+        return { data };
+      },
+    },
+  },
+  prices: {
+    async retrieve(_id: string) {
+      return { id: _id, unit_amount: 14900, currency: "mxn" };
     },
   },
   paymentIntents: {
