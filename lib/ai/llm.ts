@@ -241,6 +241,8 @@ async function callAnthropic(t: Target, req: LlmRequest, timeoutMs: number): Pro
     variants.push({ ...base, ...withThinkingOff, output_config: { format: { type: "json_schema", schema: req.json.schema } } });
   }
   variants.push({ ...base, ...withThinkingOff });
+  // Sonnet 5.5 no acepta "disabled": para apagar el razonamiento pide "between_tools".
+  variants.push({ ...base, thinking: { type: "between_tools" } });
   variants.push({ ...base });
   let lastStatus = 500;
   for (const body of variants) {
