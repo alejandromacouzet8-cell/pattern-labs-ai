@@ -47,7 +47,7 @@ export function requestReport(payload: AnalysisPayload, opts: { sessionId?: stri
   return request<AnalyzeResponse>(
     "/api/analyze",
     json({ tier: payload.tier, payload, session_id: opts.sessionId ?? undefined, demoTitles: opts.demoTitles }),
-    payload.tier === "full" ? 125_000 : 70_000
+    payload.tier === "full" ? 200_000 : 70_000
   );
 }
 

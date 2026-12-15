@@ -342,6 +342,7 @@ export async function generateReport(
     user: userPrompt(p, arch.name, arch.tagline, p.tier === "full" ? demoTitles : []),
     json: { name: p.tier === "full" ? "reporte_pro" : "reporte_gratis", schema: reportSchema(p.tier) },
     maxOutputTokens: p.tier === "full" ? 6000 : 2400,
+    timeoutMs: p.tier === "full" ? 150_000 : 50_000,
   });
   const report = buildReport(parseJsonLoose(llm.text), p);
   if (report.patterns.length < 3) throw new Error("La IA devolvió una respuesta inválida.");

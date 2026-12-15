@@ -10,7 +10,7 @@ import { chatFingerprint, LedgerBusyError, publicEntitlement, releaseAnalysis, r
 import { clientKey, rateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
