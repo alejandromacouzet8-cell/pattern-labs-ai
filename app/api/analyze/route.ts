@@ -11,7 +11,7 @@ import {
 import { clientKey, rateLimit } from "../../../lib/server/rate-limit";
 
 // El análisis puede tardar: damos margen a la función.
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /* =======================
    Tipos
@@ -617,6 +617,7 @@ ${processedText}
 `,
       json: "object",
       maxOutputTokens: isFullMode ? 5000 : 2800,
+      timeoutMs: isFullMode ? 150_000 : 50_000,
     });
 
     // parseJsonLoose tolera texto alrededor del JSON y comas sobrantes
