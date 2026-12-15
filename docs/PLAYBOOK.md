@@ -108,5 +108,6 @@ Si conectas Supabase (migración en `supabase/migrations/`), la vista `funnel_da
 - Revisión de un abogado de privacidad y términos (lista en `docs/research/seguridad-legal.md`, sección B.6).
 - Probar en teléfonos reales dentro de los navegadores de TikTok e Instagram (no se puede simular bien).
 - Conseguir exportaciones reales de WhatsApp Web/Windows/Mac para confirmar que el motor las lee.
+- El límite del análisis gratis vive en la memoria de cada servidor: frena el abuso casual, no un ataque serio. Si el gasto de IA sube sin que suban las visitas, hay que moverlo a un contador compartido.
 - Monitoreo de errores: hoy son los logs de Vercel. Si el volumen crece, conviene un servicio dedicado (decisión de gasto tuya).
 - Programa de referidos con códigos de un solo uso: diseñado en `docs/estrategia.md`, no construido (necesita base de datos).

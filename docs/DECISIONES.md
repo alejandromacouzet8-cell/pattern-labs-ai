@@ -46,3 +46,7 @@ Una línea por decisión. Lo más reciente abajo.
 - **El intento de abrir el navegador del sistema en Android no fuerza Chrome:** abre el navegador predeterminado (mucha gente usa Samsung Internet).
 - **CSS dentro del HTML** (`inlineCss`): pesa ~7 KB y quita una petición que bloqueaba el primer pintado.
 - **No se publicó en `main`:** el punto 2 del checklist (pago de prueba con llaves test de Stripe en el Preview) necesita llaves que no tengo y que no debo teclear yo. Todo lo demás del checklist se corrió en local con un Stripe y una IA de mentiras.
+- **Fábrica de contenido sin Remotion:** en vez de mantener un proyecto de video aparte, `npm run content` saca tarjetas 9:16 de los 20 chats inventados con el mismo dibujante del sitio, y el modo "chat de ejemplo" sirve para grabar la pantalla del producto real. Es más barato de mantener y los videos de pantalla rinden mejor que las animaciones. La plantilla anterior queda en `video/` sin mantener.
+- **Límite del análisis gratis en memoria del servidor** (8 por hora y 25 por día por conexión): frena el abuso casual sin gastar. Si alguien lo ataca en serio hay que pasarlo a un contador compartido (servicio de pago), decisión tuya.
+- **Node 20.9 o superior** declarado en `package.json` para que Vercel no intente compilar Next 16 con una versión vieja.
+- **Chrome de Alejandro no estuvo conectado al final del trabajo:** no pude abrir Vercel para ver los Preview ni los nombres de las variables. Todo lo que depende de eso quedó en la lista de pendientes del resumen.
