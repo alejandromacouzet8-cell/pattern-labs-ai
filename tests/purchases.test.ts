@@ -156,7 +156,7 @@ describe("uso por compra", () => {
     expect(await reserveQuestion(p)).toBe(false);
   });
 
-  it("pack3 permite 3 chats y 9 preguntas", async () => {
+  it("pack3 permite 3 chats, Coach 7 días y 9 preguntas después", async () => {
     const id = await newSession({ product: PRODUCT_TAG, plan: "pack3" });
     fakeStripe.__pay(id);
     for (const name of ["a", "b", "c"]) {
@@ -165,7 +165,8 @@ describe("uso por compra", () => {
     }
     const p = await verified(id);
     expect(await reserveAnalysis(p, chatFingerprint("chat d"))).toEqual({ ok: false, reason: "limit_reached" });
-    expect(questionsLeft(p)).toBe(9);
+    // durante los 7 días de Coach el tope es diario; después quedan las 9 incluidas
+    expect(questionsLeft(p, new Date((p.createdAt + 8 * 86400) * 1000))).toBe(9);
   });
 
   it("coach: preguntas por día durante 7 días", async () => {

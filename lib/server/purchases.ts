@@ -23,7 +23,7 @@ export type PlanLimits = {
 export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   pro: { analyses: 1, questions: 3, coachDays: 0 },
   coach: { analyses: 1, questions: 3, coachDays: 7 },
-  pack3: { analyses: 3, questions: 9, coachDays: 0 },
+  pack3: { analyses: 3, questions: 9, coachDays: 7 },
 };
 
 /** Reintentos permitidos del MISMO chat por compra (por si falla la IA o se cierra la pestaña). */
