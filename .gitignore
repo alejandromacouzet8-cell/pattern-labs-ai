@@ -46,3 +46,4 @@ next-env.d.ts
 # pruebas locales
 /tmp-e2e/
 /test-results/
+tmp-content/

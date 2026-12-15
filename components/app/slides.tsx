@@ -127,7 +127,7 @@ function Shell({
   const f = FIELD[field];
   return (
     <div className={`flex min-h-full flex-col px-6 pb-6 pt-[92px] ${f.root}`}>
-      <p className={`aparecer text-[19px] font-semibold ${f.soft}`}>{kicker}</p>
+      {kicker ? <p className={`aparecer text-[19px] font-semibold ${f.soft}`}>{kicker}</p> : null}
       <div className="mt-3 flex flex-1 flex-col">{children}</div>
       {line ? (
         <p className={`burbuja aparecer mt-5 px-4 py-3 text-[16px] leading-snug ${f.bubble}`} style={{ animationDelay: "450ms" }}>
@@ -817,7 +817,7 @@ function Final({ ctx, onShare, onReport, onRestart, safety }: { ctx: SlideCtx; o
   const t = dict.app.slides.final;
   if (ctx.sober) {
     return (
-      <Shell ctx={ctx} field="noche" kicker={ctx.label}>
+      <Shell ctx={ctx} field="noche" kicker="">
         <p className="display text-[clamp(34px,10vw,46px)]">{t.sober}</p>
         <p className="mt-4 text-[17px] leading-snug text-niebla">{t.soberBody}</p>
         <div className="mt-5" data-notap>

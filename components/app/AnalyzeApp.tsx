@@ -36,7 +36,8 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
   const engineRef = useRef<Engine | null>(null);
   const getEngine = useCallback(() => (engineRef.current ??= createEngine()), []);
 
-  const [phase, setPhase] = useState<Phase>("boot");
+  // Arranca en "export" para que el primer pintado ya sea la pantalla útil (no un cargador).
+  const [phase, setPhase] = useState<Phase>("export");
   const [os, setOs] = useState<Os>("desktop");
   const [inApp, setInApp] = useState<InApp>(null);
   const [zip, setZip] = useState(false);
@@ -151,7 +152,10 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
       const pid = returned ?? loadPurchaseId();
       let paid = false;
       if (pid) {
-        if (returned) setNotice({ tone: "info", text: t.payment.confirming });
+        if (returned) {
+          setPhase("boot");
+          setNotice({ tone: "info", text: t.payment.confirming });
+        }
         const res = await confirmPurchase(pid);
         if (!alive) return;
         if (res.ok) {
@@ -175,6 +179,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
       if (!alive) return;
       if (state && raw) {
         try {
+          setPhase("reading");
           const out = await getEngine().analyze(raw, { mode: state.mode, self: state.self });
           if (!alive) return;
           savedAt.current = state.createdAt;
@@ -480,7 +485,7 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
 
   /* ---------------------------------------------------------------- pantallas */
 
-  if (phase === "boot") return <ReadingStep dict={dict} locale={locale} zip={false} />;
+  if (phase === "boot") return <ReadingStep dict={dict} locale={locale} zip={false} title={notice?.text} />;
   if (phase === "reading") return <ReadingStep dict={dict} locale={locale} zip={zip} />;
 
   if (phase === "export" || !ctx || !bundle || !strip || !people) {

@@ -23,7 +23,8 @@ const ALIASES: Array<[string, string]> = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   turbopack: { root: __dirname },
-  experimental: { globalNotFound: true },
+  // inlineCss: el CSS pesa ~7 KB; meterlo en el HTML quita una petición que bloquea el primer pintado.
+  experimental: { globalNotFound: true, inlineCss: true },
   // Las tipografías de las tarjetas (next/og) se leen del disco: hay que incluirlas en el despliegue.
   outputFileTracingIncludes: {
     "/api/og": ["./assets/og-fonts/*"],

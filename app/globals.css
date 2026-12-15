@@ -137,7 +137,7 @@ details > summary::-webkit-details-marker {
 /* Demo de la landing: cuatro slides de ejemplo que se turnan, sin JavaScript. */
 @keyframes turno {
   0%,
-  22% {
+  24.9% {
     opacity: 1;
     visibility: visible;
   }

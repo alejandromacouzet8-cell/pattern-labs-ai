@@ -331,7 +331,8 @@ export async function generateReport(
   p: AnalysisPayload,
   opts: { demoTitles?: string[] } = {}
 ): Promise<{ report: Report; llm: Pick<LlmResult, "model" | "provider" | "usage" | "ms"> }> {
-  const dict = getDict("es");
+  // El nombre del arquetipo va en el idioma del reporte.
+  const dict = getDict(p.locale);
   const id = str(p.digest?.derived?.archetype, 20) as keyof typeof dict.archetypes;
   const arch = dict.archetypes[id] ?? dict.archetypes.ritmo;
   const demoTitles = (opts.demoTitles ?? []).map((t) => clean(t, 90)).filter(Boolean).slice(0, 8);

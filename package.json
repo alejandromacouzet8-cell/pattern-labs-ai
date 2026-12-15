@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "synth": "tsx scripts/synth/write.ts",
-    "eval": "tsx scripts/eval/run.ts"
+    "eval": "tsx scripts/eval/run.ts",
+    "content": "tsx scripts/content/cards.ts"
   },
   "dependencies": {
     "@vercel/analytics": "^1.5.0",

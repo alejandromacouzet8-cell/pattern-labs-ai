@@ -27,5 +27,22 @@ Una línea por decisión. Lo más reciente abajo.
 - **Identidad visual:** fondo "noche" índigo, amarillo marcatextos como marca, lila para la segunda persona, rojo y verde solo para banderas. Una familia tipográfica (Bricolage Grotesque) en dos voces. La firma es "el patrón": un año del chat dibujado semana por semana.
 - **Tarjetas para compartir sin nombres:** solo iniciales, números y arquetipo.
 - **Fuentes servidas desde el propio sitio** (no Google Fonts en tiempo de build): compila sin red y carga más rápido.
-- **Garantía de 7 días** como elemento de confianza; requiere un correo de contacto que falta definir.
+- **Garantía de devolución de 14 días para todos** (antes pensé 7): en la Unión Europea el plazo legal es de 14 días salvo que el cliente renuncie con una casilla aparte; una sola regla generosa es más simple y vende mejor. Es una frase en el diccionario y un párrafo en los términos: se cambia en un minuto. Requiere un correo de contacto que falta definir.
 - **El proyecto de video (Remotion) se separa de la app:** sus endpoints estaban abiertos y sus dependencias inflaban el build.
+- **Los números se calculan en el navegador; el candado duro está en la IA.** Las slides de números Pro se ocultan en la interfaz, pero alguien con conocimientos podría verlas en su propio dispositivo (son cuentas sobre su propio archivo). Lo que de verdad vale (patrones, citas, consejos, veredicto y preguntas) solo sale del servidor si Stripe confirma el pago. Cerrar también los números obligaría a subir el chat completo, y eso rompe la promesa de privacidad.
+- **Slides sin avance automático:** cada quien lee a su ritmo; se avanza tocando, con teclado o con botones para lector de pantalla.
+- **Sin librería de animación:** las entradas son CSS. Menos JavaScript que cargar en un teléfono lento que llega desde TikTok.
+- **El paywall es una slide, no una ventana encima:** llega después de que la IA muestra los títulos de los patrones, y siempre se puede seguir gratis hasta el arquetipo y la tarjeta para compartir (el ciclo viral no depende de pagar).
+- **Modo sobrio:** si el chat tiene señales serias (nivel 2), no hay arquetipo, calificación, tarjetas ni slide de pago; se muestran líneas de ayuda del país. Vender un reporte en ese momento sería de mal gusto.
+- **Líneas de ayuda solo verificadas:** 12 países. Donde no se pudo verificar una línea (crisis emocional en Honduras y Guatemala, violencia en Ecuador) se muestra emergencias y un directorio internacional, no un número dudoso.
+- **El país para las líneas de ayuda es una sugerencia editable** (IP o idioma del navegador); nunca se deduce del contenido del chat.
+- **Chat de ejemplo sin IA ni pago:** "Probar con un chat de ejemplo" usa un chat inventado y muestra todas las slides de números. No gasta IA y deja ver el producto sin exportar nada.
+- **El chat y el resultado se guardan 7 días solo en el navegador** (IndexedDB): es lo que permite volver del pago sin subir el archivo otra vez. Hay botón para borrarlo y se explica en el aviso de privacidad.
+- **Los nombres en las preguntas a la IA se cambian por alias** antes de salir del dispositivo, igual que en la muestra.
+- **Consentimiento en una sola casilla** antes de elegir el archivo: mayoría de edad, participar en el chat y aceptar el envío de la muestra sin nombres a la IA (dato sensible → consentimiento expreso).
+- **Textos legales con datos del responsable por variable de entorno** (`NEXT_PUBLIC_LEGAL_NAME`, `NEXT_PUBLIC_LEGAL_ADDRESS`, `NEXT_PUBLIC_CONTACT_EMAIL`): no inventé razón social ni domicilio. Mientras falten, el aviso dice "Pattern Labs AI" y el contacto es Instagram.
+- **Guías con la misma dirección en los tres idiomas** (`/guias/...`): más simple de mantener; si el tráfico en inglés o portugués crece, se traducen también las direcciones.
+- **Las páginas de tarjetas compartidas (`/w/...`) no se indexan:** son iguales para todos y solo sirven de puerta de entrada.
+- **El intento de abrir el navegador del sistema en Android no fuerza Chrome:** abre el navegador predeterminado (mucha gente usa Samsung Internet).
+- **CSS dentro del HTML** (`inlineCss`): pesa ~7 KB y quita una petición que bloqueaba el primer pintado.
+- **No se publicó en `main`:** el punto 2 del checklist (pago de prueba con llaves test de Stripe en el Preview) necesita llaves que no tengo y que no debo teclear yo. Todo lo demás del checklist se corrió en local con un Stripe y una IA de mentiras.

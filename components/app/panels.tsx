@@ -252,7 +252,7 @@ export function ShareSheet({ card, link, dict, onClose, onShared }: { card: Card
 function Line({ label, line, callLabel, siteLabel, showNote }: { label: string; line: HelpLine; callLabel: string; siteLabel: string; showNote: boolean }) {
   return (
     <li className="rounded-2xl bg-noche px-4 py-3">
-      <p className="text-[13px] font-semibold text-bruma">{label}</p>
+      {label.toLowerCase() === line.name.toLowerCase() ? null : <p className="text-[13px] font-semibold text-bruma">{label}</p>}
       <p className="mt-[2px] text-[17px] font-extrabold leading-tight">{line.name}</p>
       {line.hours ? <p className="text-[14px] text-niebla">{line.hours}</p> : null}
       {showNote && line.note ? <p className="mt-1 text-[14px] leading-snug text-niebla">{line.note}</p> : null}

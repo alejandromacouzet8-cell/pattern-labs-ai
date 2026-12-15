@@ -133,7 +133,8 @@ export function ExportStep({
           </button>
         ))}
       </div>
-      <ol id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="mt-4 flex flex-col gap-3">
+      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}>
+      <ol className="mt-4 flex flex-col gap-3">
         {steps.map((step, i) => (
           <li key={`${tab}-${i}`} className="flex items-start gap-3 text-[17px] leading-snug">
             <span className="numero mt-[3px] flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-noche-3 text-[18px]">{i + 1}</span>
@@ -143,6 +144,7 @@ export function ExportStep({
           </li>
         ))}
       </ol>
+      </div>
 
       <label className="mt-6 flex cursor-pointer items-start gap-3 text-[16px] leading-snug">
         <input
@@ -210,7 +212,7 @@ export function ExportStep({
 
 /* ------------------------------------------------------------------ leyendo */
 
-export function ReadingStep({ dict, locale, zip }: { dict: Dict; locale: Locale; zip: boolean }) {
+export function ReadingStep({ dict, locale, zip, title }: { dict: Dict; locale: Locale; zip: boolean; title?: string }) {
   return (
     <main className="mx-auto flex min-h-[100dvh] w-full max-w-[560px] flex-col px-5 pb-10 pt-3">
       <AppBar dict={dict} locale={locale} />
@@ -224,8 +226,8 @@ export function ReadingStep({ dict, locale, zip }: { dict: Dict; locale: Locale;
             />
           ))}
         </div>
-        <p className="display mt-6 text-[36px]">{zip ? dict.app.readingZip : dict.app.reading}</p>
-        <p className="mt-2 text-[16px] text-niebla">{dict.app.readingNote}</p>
+        <p className="display mt-6 text-[36px]">{title ?? (zip ? dict.app.readingZip : dict.app.reading)}</p>
+        {title ? null : <p className="mt-2 text-[16px] text-niebla">{dict.app.readingNote}</p>}
       </div>
     </main>
   );

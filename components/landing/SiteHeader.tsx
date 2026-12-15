@@ -16,11 +16,11 @@ export function SiteHeader({ lang, dict, current = "home" }: { lang: Locale; dic
             hrefLang={l}
             lang={l}
             title={LOCALE_NAMES[l]}
-            aria-label={LOCALE_NAMES[l]}
             aria-current={l === lang ? "true" : undefined}
             className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-2 text-[14px] font-bold uppercase no-underline ${l === lang ? "text-papel" : "text-bruma"}`}
           >
             {l}
+            <span className="sr-only">, {LOCALE_NAMES[l]}</span>
           </Link>
         ))}
       </nav>

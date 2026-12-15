@@ -161,9 +161,10 @@ export async function renderShareCard(card: ShareCard): Promise<ImageResponse> {
                       height: 104,
                       borderRadius: 52,
                       marginLeft: i === 0 ? 0 : -18,
-                      background: i === 0 ? f.a : f.b,
-                      color: card.field === "noche" ? C.noche : f.bg,
-                      border: `6px solid ${f.bg}`,
+                      // En campos claros la segunda inicial va en contorno para que se lea bien.
+                      background: i === 0 ? f.a : card.field === "noche" ? f.b : f.bg,
+                      color: card.field === "noche" ? C.noche : i === 0 ? f.bg : f.ink,
+                      border: `6px solid ${i === 1 && card.field !== "noche" ? f.ink : f.bg}`,
                       fontFamily: "BricolageCond",
                       fontWeight: 800,
                       fontSize: 56,
