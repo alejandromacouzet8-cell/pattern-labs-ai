@@ -222,7 +222,8 @@ async function callAnthropic(t: Target, req: LlmRequest, timeoutMs: number): Pro
     messages: [{ role: "user", content: req.user }],
   };
   if (req.cacheable) base.cache_control = { type: "ephemeral" };
-  const withThinkingOff = /haiku/i.test(t.model) ? { thinking: { type: "disabled" } } : {};
+  // Sin razonamiento extendido: si no, el modelo puede gastar todo el límite pensando y no escribir texto.
+  const withThinkingOff = { thinking: { type: "disabled" } };
   const variants: Array<Record<string, unknown>> = [];
   if (req.json && req.json !== "object") {
     variants.push({ ...base, ...withThinkingOff, output_config: { format: { type: "json_schema", schema: req.json.schema } } });
@@ -243,7 +244,11 @@ async function callAnthropic(t: Target, req: LlmRequest, timeoutMs: number): Pro
       for (const part of (data.content as Array<Record<string, any>>) ?? []) {
         if (part.type === "text" && typeof part.text === "string") text += part.text;
       }
-      if (!text) throw new LlmError("respuesta vacía del modelo", 502);
+      if (!text) {
+        // Respuesta vacía (por ejemplo, se acabó el límite razonando): se intenta la siguiente variante.
+        lastStatus = 502;
+        continue;
+      }
       const usage = data.usage ?? {};
       return {
         text,
@@ -257,7 +262,7 @@ async function callAnthropic(t: Target, req: LlmRequest, timeoutMs: number): Pro
         ms: Date.now() - started,
       };
     }
-    if (status !== 400 && status !== 422) break;
+    if (status !== 400 && status !== 422 && status !== 200) break;
   }
   throw new LlmError(`Anthropic respondió ${lastStatus}`, lastStatus);
 }
