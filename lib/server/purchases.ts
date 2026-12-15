@@ -23,7 +23,7 @@ export type PlanLimits = {
 export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
   pro: { analyses: 1, questions: 3, coachDays: 0 },
   coach: { analyses: 1, questions: 3, coachDays: 7 },
-  pack3: { analyses: 3, questions: 9, coachDays: 0 },
+  pack3: { analyses: 3, questions: 9, coachDays: 7 },
 };
 
 /** Reintentos permitidos del MISMO chat por compra (por si falla la IA o se cierra la pestaña). */
@@ -202,6 +202,33 @@ async function writeLedger(p: Purchase, usage: Usage): Promise<boolean> {
 
 export type AnalysisDenied = "limit_reached" | "retries_exhausted";
 
+/** No se pudo anotar el uso en Stripe: se le pide a la persona reintentar (no se gasta ni se regala nada). */
+export class LedgerBusyError extends Error {
+  constructor() {
+    super("No se pudo registrar el uso de la compra");
+  }
+}
+
+// Una petición a la vez por compra dentro de este servidor: cada una vuelve a leer el uso ya escrito,
+// así los límites (chats, intentos, preguntas) no se saltan mandando muchas peticiones juntas.
+const locks = new Map<string, Promise<void>>();
+
+export async function withPurchaseLock<T>(sessionId: unknown, fn: () => Promise<T>): Promise<T> {
+  const key = typeof sessionId === "string" ? sessionId : "";
+  if (!key) return fn();
+  const prev = locks.get(key) ?? Promise.resolve();
+  let release: () => void = () => {};
+  const mine = prev.then(() => new Promise<void>((resolve) => (release = resolve)));
+  locks.set(key, mine);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (locks.get(key) === mine) locks.delete(key);
+  }
+}
+
 /** ¿Esta compra puede analizar este chat? (sin escribir nada) */
 export function canAnalyze(p: Purchase, fp: string): { ok: true } | { ok: false; reason: AnalysisDenied } {
   const existing = p.usage.chats.find((c) => c.fp === fp);
@@ -228,10 +255,8 @@ export async function reserveAnalysis(
   else next.chats.push({ fp, runs: 1 });
 
   const written = await writeLedger(p, next);
-  if (!written) {
-    // No pudimos registrar el uso: no castigamos a quien sí pagó.
-    return { ok: true };
-  }
+  // Si Stripe no dejó anotar el uso, no se regala ni se gasta nada: se pide reintentar.
+  if (!written) throw new LedgerBusyError();
   const stored = await readLedger(p);
   if (stored && !stored.chats.some((c) => c.fp === fp)) {
     return { ok: false, reason: "limit_reached" };
@@ -282,13 +307,14 @@ export async function reserveQuestion(p: Purchase, now = new Date()): Promise<bo
   } else {
     next.questions += 1;
   }
-  await writeLedger(p, next);
+  if (!(await writeLedger(p, next))) throw new LedgerBusyError();
   p.usage = next;
   return true;
 }
 
 export async function releaseQuestion(p: Purchase, now = new Date()): Promise<void> {
-  const next: Usage = { ...p.usage, chats: p.usage.chats.map((c) => ({ ...c })) };
+  const current = (await readLedger(p)) ?? p.usage;
+  const next: Usage = { ...current, chats: current.chats.map((c) => ({ ...c })) };
   if (coachActive(p, Math.floor(now.getTime() / 1000))) {
     if (next.day && next.day.n > 0) next.day = { key: next.day.key, n: next.day.n - 1 };
   } else if (next.questions > 0) {
