@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "El pago no está configurado todavía." }, { status: 500 });
   }
 
-  const limited = rateLimit(`checkout:${clientKey(req)}`, 12, 60 * 60 * 1000);
+  const limited = rateLimit(`checkout:${clientKey(req)}`, 40, 60 * 60 * 1000);
   if (!limited.ok) {
     return NextResponse.json({ error: "Demasiados intentos. Prueba de nuevo en unos minutos." }, { status: 429 });
   }

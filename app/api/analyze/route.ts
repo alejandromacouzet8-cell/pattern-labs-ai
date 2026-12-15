@@ -522,8 +522,8 @@ export async function POST(req: Request) {
     } else {
       // Demo gratis: límite por IP para que nadie nos queme la cuenta de IA.
       const key = clientKey(req);
-      const perHour = rateLimit(`demo:h:${key}`, 8, 60 * 60 * 1000);
-      const perDay = rateLimit(`demo:d:${key}`, 25, 24 * 60 * 60 * 1000);
+      const perHour = rateLimit(`demo:h:${key}`, 30, 60 * 60 * 1000);
+      const perDay = rateLimit(`demo:d:${key}`, 120, 24 * 60 * 60 * 1000);
       if (!perHour.ok || !perDay.ok) {
         return NextResponse.json(
           { error: "Llegaste al límite de análisis gratis por ahora. Intenta más tarde.", code: "rate_limited" },
