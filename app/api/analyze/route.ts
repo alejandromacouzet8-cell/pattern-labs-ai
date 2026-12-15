@@ -1,5 +1,17 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import {
+  chatFingerprint,
+  publicEntitlement,
+  releaseAnalysis,
+  reserveAnalysis,
+  verifyPurchase,
+  type Purchase,
+} from "../../../lib/server/purchases";
+import { clientKey, rateLimit } from "../../../lib/server/rate-limit";
+
+// El análisis puede tardar: damos margen a la función.
+export const maxDuration = 60;
 
 /* =======================
    Tipos
@@ -451,10 +463,15 @@ En modo DEMO devuelves 6 patrones:
 ======================= */
 
 export async function POST(req: Request) {
+  let purchase: Purchase | null = null;
+  let fingerprint = "";
+  let reserved = false;
+
   try {
     const formData = await req.formData();
     const file = formData.get("file");
-    const mode = (formData.get("mode") as string) || "free"; // "free" or "full"
+    const requestedMode = (formData.get("mode") as string) || "free"; // "free" o "full"
+    const sessionId = formData.get("session_id");
 
     if (!file || !(file instanceof Blob)) {
       return NextResponse.json(
@@ -466,7 +483,6 @@ export async function POST(req: Request) {
     const text = await file.text();
     const fileName = (file as any).name ?? "chat.txt";
     const length = text.length;
-    const isFullMode = mode === "full";
 
     if (!text.trim()) {
       return NextResponse.json(
@@ -475,22 +491,60 @@ export async function POST(req: Request) {
       );
     }
 
-    // 🔎 DEBUG REAL
-    console.log("📄 FILE:", fileName);
-    console.log("📏 LENGTH:", length);
-    console.log("🎯 MODE:", isFullMode ? "FULL" : "DEMO");
-    console.log("👀 PREVIEW:", text.slice(0, 300));
+    // 🔐 El modo completo SOLO existe si Stripe confirma el pago de este session_id.
+    //    Lo que mande el cliente en "mode" ya no desbloquea nada por sí solo.
+    let isFullMode = false;
+    if (requestedMode === "full") {
+      const verified = await verifyPurchase(sessionId);
+      if (verified.ok === false) {
+        return NextResponse.json(
+          {
+            error:
+              verified.reason === "pending"
+                ? "Tu pago aún no se acredita. En cuanto se confirme podrás generar tu análisis Pro."
+                : "No pudimos confirmar tu pago. Si ya pagaste, vuelve a abrir el enlace de confirmación.",
+            code: "payment_required",
+            reason: verified.reason,
+          },
+          { status: 402 }
+        );
+      }
+      purchase = verified.purchase;
+      fingerprint = chatFingerprint(text);
+      const slot = await reserveAnalysis(purchase, fingerprint);
+      if (slot.ok === false) {
+        return NextResponse.json(
+          {
+            error:
+              slot.reason === "retries_exhausted"
+                ? "Ya generaste varias veces el análisis Pro de este chat."
+                : "Tu compra incluye el análisis Pro de un chat y ya se usó. Para analizar otro chat necesitas una nueva compra.",
+            code: "entitlement_used",
+            reason: slot.reason,
+          },
+          { status: 402 }
+        );
+      }
+      reserved = true;
+      isFullMode = true;
+    } else {
+      // Demo gratis: límite por IP para que nadie nos queme la cuenta de IA.
+      const key = clientKey(req);
+      const perHour = rateLimit(`demo:h:${key}`, 8, 60 * 60 * 1000);
+      const perDay = rateLimit(`demo:d:${key}`, 25, 24 * 60 * 60 * 1000);
+      if (!perHour.ok || !perDay.ok) {
+        return NextResponse.json(
+          { error: "Llegaste al límite de análisis gratis por ahora. Intenta más tarde.", code: "rate_limited" },
+          { status: 429, headers: { "Retry-After": String(Math.max(perHour.retryAfterSec, perDay.retryAfterSec)) } }
+        );
+      }
+    }
+
+    // Nota de privacidad: aquí NO se imprime contenido del chat ni nombres. Solo conteos.
+    console.log("[analyze]", { mode: isFullMode ? "full" : "demo", chars: length });
 
     // 📊 CALCULAR ESTADÍSTICAS DEL CHAT COMPLETO (antes de truncar)
-    console.log("📊 Calculando estadísticas del chat completo...");
     const chatStats = calculateChatStats(text);
-    console.log("📊 STATS DEL CHAT COMPLETO:", {
-      totalMessages: chatStats.totalMessages,
-      totalWords: chatStats.totalWords,
-      participants: chatStats.participants.map(p => `${p.name}: ${p.messageCount} msgs, ${p.wordCount} palabras (${p.mostActiveHours})`),
-      dateRange: chatStats.dateRange,
-      topPhrases: chatStats.phraseCounts?.slice(0, 10).map(p => `"${p.phrase}": ${p.total} veces`),
-    });
 
     // ✂️ LÍMITES DIFERENTES SEGÚN MODO:
     // WhatsApp chats tienen ratio ~1:1 caracteres:tokens por emojis y formato
@@ -508,14 +562,12 @@ export async function POST(req: Request) {
       wasTruncated = true;
       // Tomar los últimos N caracteres (lo más reciente del chat)
       processedText = text.slice(-MAX_CHARS);
-      console.log(`⚠️ Chat truncado de ${length} a ${MAX_CHARS} caracteres (tomando mensajes más recientes)`);
     }
 
     /* =======================
        CALCULAR SCORE BASE (consistencia DEMO/FULL)
     ======================= */
     const baselineScore = calculateBaselineScore(chatStats);
-    console.log("📊 SCORE BASE CALCULADO:", baselineScore);
 
     /* =======================
        LLAMADA A OPENAI
@@ -585,7 +637,6 @@ ${processedText}
     const aiText =
       completion.choices[0]?.message?.content?.trim() ?? "";
 
-    console.log("🧠 AI RAW OUTPUT:", aiText);
 
     /* =======================
        PARSEO CON TOLERANCIA A ERRORES COMUNES
@@ -605,24 +656,17 @@ ${processedText}
     try {
       parsed = JSON.parse(cleanJson(aiText));
     } catch (err) {
-      console.error("❌ JSON inválido devuelto por IA:", aiText);
+      console.error("[analyze] la IA devolvió JSON inválido (", aiText.length, "caracteres )");
       // Intentar extraer JSON del texto (a veces la IA agrega texto antes/después)
       const jsonMatch = aiText.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         try {
           parsed = JSON.parse(cleanJson(jsonMatch[0]));
-          console.log("✅ JSON recuperado después de limpieza");
         } catch {
-          return NextResponse.json(
-            { error: "La IA devolvió una respuesta inválida. Intenta nuevamente." },
-            { status: 500 }
-          );
+          throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
         }
       } else {
-        return NextResponse.json(
-          { error: "La IA devolvió una respuesta inválida. Intenta nuevamente." },
-          { status: 500 }
-        );
+        throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
       }
     }
 
@@ -651,8 +695,9 @@ ${processedText}
         interpretation: parsed.patternScore?.interpretation || "Se observa un balance general en la comunicación.",
       },
 
-      // Main patterns (demo: 3, paid: 6-8)
-      patterns: Array.isArray(parsed.patterns) ? parsed.patterns : [],
+      // Patrones: en demo solo viajan completos los 3 primeros. De los bloqueados
+      // solo se manda título y categoría (antes iban completos y se tapaban con CSS).
+      patterns: sanitizePatterns(parsed.patterns, isFullMode),
 
       // Paid-only insights
       tlDr: isFullMode && Array.isArray(parsed.tlDr) ? parsed.tlDr : undefined,
@@ -664,30 +709,52 @@ ${processedText}
 
       // Legacy support
       sections: isFullMode && Array.isArray(parsed.sections) ? parsed.sections : undefined,
-      rawAnalysis: JSON.stringify(parsed),
-      fullChat: processedText,
+      // El chat ya no se devuelve al navegador (antes se guardaba completo en localStorage).
+      fullChat: "",
       truncated: wasTruncated,
       processedLength: processedText.length,
 
-      // Estadísticas pre-calculadas del chat COMPLETO (para Q&A preciso)
+      // Estadísticas pre-calculadas del chat COMPLETO
       chatStats,
     };
 
-    // Mensaje informativo si fue truncado
-    if (wasTruncated) {
-      console.log(`ℹ️ Chat original: ${length} chars → Procesado: ${processedText.length} chars`);
+    if (purchase) {
+      (result as AnalyzeResult & { entitlement?: unknown }).entitlement = publicEntitlement(purchase);
     }
 
     return NextResponse.json(result);
   } catch (err: any) {
-    console.error("❌ Error en /api/analyze:", err);
-    return NextResponse.json(
-      {
-        error:
-          err?.message ??
-          "Ocurrió un error inesperado al generar el reporte.",
-      },
-      { status: 500 }
-    );
+    console.error("[analyze] error:", err?.name ?? "Error", err?.status ?? "");
+    // Si falló algo nuestro después de apartar el análisis, se devuelve el intento.
+    if (purchase && reserved) {
+      await releaseAnalysis(purchase, fingerprint).catch(() => {});
+    }
+    const friendly =
+      typeof err?.message === "string" && err.message.startsWith("La IA devolvió")
+        ? err.message
+        : "Ocurrió un error inesperado al generar el reporte. Intenta de nuevo.";
+    return NextResponse.json({ error: friendly }, { status: 500 });
   }
+}
+
+const LOCKED_PLACEHOLDER =
+  "Este patrón se desbloquea con el análisis Pro junto con su evidencia del chat.";
+
+function sanitizePatterns(raw: unknown, isFullMode: boolean): PatternItem[] {
+  if (!Array.isArray(raw)) return [];
+  const allowed = new Set(["Emoción", "Dinámica", "Fortaleza", "Riesgo"]);
+  const clean = raw
+    .filter((p) => p && typeof p === "object" && typeof (p as any).title === "string")
+    .map((p: any) => ({
+      title: String(p.title).slice(0, 160),
+      description: typeof p.description === "string" ? p.description.slice(0, 900) : "",
+      category: (allowed.has(p.category) ? p.category : "Dinámica") as PatternItem["category"],
+      evidence: typeof p.evidence === "string" ? p.evidence.slice(0, 200) : undefined,
+    }));
+  if (isFullMode) return clean.slice(0, 10);
+  return clean.slice(0, 6).map((p, i) =>
+    i < 3
+      ? { title: p.title, description: p.description, category: p.category }
+      : { title: p.title, description: LOCKED_PLACEHOLDER, category: p.category }
+  );
 }

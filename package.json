@@ -18,7 +18,8 @@
     "remotion:render-manipulator": "remotion render remotion/index.tsx ViralManipulator out/viral-manipulator.mp4",
     "remotion:render-manipulator-square": "remotion render remotion/index.tsx ViralManipulatorSquare out/viral-manipulator-square.mp4",
     "remotion:render-1min": "remotion render remotion/index.tsx Viral1Min out/viral-1min.mp4",
-    "remotion:render-1min-square": "remotion render remotion/index.tsx Viral1MinSquare out/viral-1min-square.mp4"
+    "remotion:render-1min-square": "remotion render remotion/index.tsx Viral1MinSquare out/viral-1min-square.mp4",
+    "test": "vitest run"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.100",
@@ -50,6 +51,7 @@
   },
   "devDependencies": {
     "eslint": "^9",
-    "eslint-config-next": "16.1.6"
+    "eslint-config-next": "16.1.6",
+    "vitest": "^3.2.7"
   }
 }

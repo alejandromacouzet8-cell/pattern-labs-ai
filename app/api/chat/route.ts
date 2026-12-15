@@ -1,6 +1,17 @@
 import { NextResponse, NextRequest } from "next/server";
 import OpenAI from "openai";
-import { createServerClient } from "../../../lib/supabase/server";
+import {
+  chatBelongsToPurchase,
+  chatFingerprint,
+  publicEntitlement,
+  releaseQuestion,
+  reserveQuestion,
+  verifyPurchase,
+  type Purchase,
+} from "../../../lib/server/purchases";
+import { clientKey, rateLimit } from "../../../lib/server/rate-limit";
+
+export const maxDuration = 60;
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY!,
@@ -31,11 +42,14 @@ type ChatStats = {
 };
 
 type ChatBody = {
+  session_id: string;
   analysis: string;
   fullChat: string;
   question: string;
   chatStats?: ChatStats; // Stats pre-calculadas del chat completo
 };
+
+const MAX_QUESTION_CHARS = 600;
 
 /**
  * 📊 PRE-CALCULAR ESTADÍSTICAS DEL CHAT
@@ -68,10 +82,6 @@ function calculateChatStats(chatText: string): {
   let totalWords = 0;
   let firstDate: string | null = null;
   let lastDate: string | null = null;
-
-  // Debug: mostrar primeras líneas para ver formato
-  console.log("📝 Primeras 5 líneas del chat:");
-  lines.slice(0, 5).forEach((line, i) => console.log(`  [${i}]: "${line}"`));
 
   // Debug: contar líneas que NO matchean ningún patrón
   let unmatchedLines = 0;
@@ -142,14 +152,6 @@ function calculateChatStats(chatText: string): {
     }
   }
 
-  console.log("📊 Estadísticas calculadas:", {
-    totalMessages,
-    participants: Object.keys(participantStats),
-    unmatchedLines,
-    totalLines: lines.length,
-    matchRate: `${Math.round((totalMessages / lines.length) * 100)}%`
-  });
-
   // Convertir a array ordenado por cantidad de mensajes
   const participants = Object.entries(participantStats)
     .map(([name, stats]) => ({
@@ -169,57 +171,20 @@ function calculateChatStats(chatText: string): {
 }
 
 export async function POST(req: NextRequest) {
+  let purchase: Purchase | null = null;
+  let reserved = false;
+
   try {
-    // ✅ VERIFICAR AUTENTICACIÓN
-    const supabase = await createServerClient();
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-
-    if (sessionError || !session) {
-      return NextResponse.json({ error: 'Unauthorized - Please login' }, { status: 401 });
+    const limited = rateLimit(`chat:${clientKey(req)}`, 30, 10 * 60 * 1000);
+    if (!limited.ok) {
+      return NextResponse.json({ error: "Demasiadas preguntas seguidas. Espera un momento." }, { status: 429 });
     }
 
-    const userId = session.user.id;
-
-    // ✅ VERIFICAR Y DEDUCIR CRÉDITOS
-    const { data: creditData, error: creditFetchError } = await supabase
-      .from('credits')
-      .select('balance')
-      .eq('user_id', userId)
-      .single();
-
-    if (creditFetchError || !creditData) {
-      return NextResponse.json({ error: 'Could not fetch credits' }, { status: 500 });
-    }
-
-    if (creditData.balance < 1) {
-      return NextResponse.json(
-        { error: 'Insufficient credits - You need 1 credit to ask a question' },
-        { status: 402 }
-      );
-    }
-
-    // Deducir 1 crédito por pregunta
-    const { error: deductError } = await supabase
-      .from('credits')
-      .update({ balance: creditData.balance - 1 })
-      .eq('user_id', userId);
-
-    if (deductError) {
-      return NextResponse.json({ error: 'Could not deduct credits' }, { status: 500 });
-    }
-
-    // Registrar transacción
-    await supabase
-      .from('transactions')
-      .insert({
-        user_id: userId,
-        type: 'usage',
-        amount: -1,
-        description: 'Pregunta a la IA (1 crédito)',
-      });
-
-    // ✅ CONTINUAR CON LÓGICA ORIGINAL DEL CHAT
-    const { analysis, fullChat, question, chatStats: preCalculatedStats } = (await req.json()) as ChatBody;
+    const body = (await req.json()) as Partial<ChatBody>;
+    const analysis = typeof body.analysis === "string" ? body.analysis.slice(0, 20000) : "";
+    const fullChat = typeof body.fullChat === "string" ? body.fullChat : "";
+    const question = typeof body.question === "string" ? body.question.trim().slice(0, MAX_QUESTION_CHARS) : "";
+    const preCalculatedStats = body.chatStats;
 
     if (!fullChat || !question) {
       return NextResponse.json(
@@ -228,20 +193,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 🔐 Las preguntas se validan y se descuentan en el servidor, contra la compra en Stripe.
+    const verified = await verifyPurchase(body.session_id);
+    if (verified.ok === false) {
+      return NextResponse.json(
+        { error: "Las preguntas a la IA son parte del análisis Pro.", code: "payment_required", reason: verified.reason },
+        { status: 402 }
+      );
+    }
+    purchase = verified.purchase;
+
+    if (!chatBelongsToPurchase(purchase, chatFingerprint(fullChat))) {
+      return NextResponse.json(
+        { error: "Tus preguntas aplican al chat que analizaste con tu compra.", code: "wrong_chat" },
+        { status: 403 }
+      );
+    }
+
+    const ok = await reserveQuestion(purchase);
+    if (!ok) {
+      return NextResponse.json(
+        { error: "Ya usaste todas tus preguntas.", code: "no_questions_left", entitlement: publicEntitlement(purchase) },
+        { status: 402 }
+      );
+    }
+    reserved = true;
+
     // 📊 USAR STATS PRE-CALCULADAS del chat COMPLETO (si vienen del analyze)
     // Si no vienen, calcular del chat truncado (fallback)
     let stats: ChatStats;
     if (preCalculatedStats && preCalculatedStats.totalMessages > 0) {
-      console.log("📊 Usando stats PRE-CALCULADAS del chat completo:");
       stats = preCalculatedStats;
     } else {
-      console.log(`📊 Stats no disponibles, calculando del chat recibido (${fullChat.length.toLocaleString()} chars)...`);
       stats = calculateChatStats(fullChat);
     }
-    console.log("📊 Stats finales:", {
-      totalMessages: stats.totalMessages,
-      participants: stats.participants.map(p => `${p.name}: ${p.messageCount} msgs`),
-    });
 
     // ✂️ Truncar chat para el contexto de la IA (pero stats ya son del chat completo)
     const trimmedChat =
@@ -520,7 +505,6 @@ ${question}
 `.trim();
 
     // ✅ FIX: Usar OpenAI SDK correctamente (esto resuelve el error "not found")
-    console.log("🤖 Generando respuesta para pregunta:", question.slice(0, 60));
 
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -534,7 +518,6 @@ ${question}
       ],
     });
 
-    console.log("✅ Respuesta de IA generada exitosamente");
 
     let answer =
       completion.choices[0]?.message?.content?.trim() ??
@@ -547,15 +530,15 @@ ${question}
       .replace(/\*/g, '')      // Quitar *
       .trim();
 
-    return NextResponse.json({ answer });
+    return NextResponse.json({ answer, entitlement: publicEntitlement(purchase) });
   } catch (err: any) {
-    console.error("Error en /api/chat:", err);
+    console.error("[chat] error:", err?.name ?? "Error", err?.status ?? "");
+    // Si la IA falló, la pregunta no se cobra.
+    if (purchase && reserved) {
+      await releaseQuestion(purchase).catch(() => {});
+    }
     return NextResponse.json(
-      {
-        error:
-          err?.message ??
-          "Ocurrió un error inesperado al responder tu pregunta.",
-      },
+      { error: "Ocurrió un error inesperado al responder tu pregunta." },
       { status: 500 }
     );
   }
