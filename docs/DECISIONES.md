@@ -60,3 +60,10 @@ Una línea por decisión. Lo más reciente abajo.
 - **Se borró la carpeta `video/`** (plantilla de Remotion anterior): sus guiones traían cifras inventadas y diagnósticos, que van contra las reglas del producto. Sigue en el historial de `main` si se necesita.
 - **Límite del análisis gratis subido a 30 por hora y 120 por día por conexión:** con 8 por hora se podía bloquear a gente real que comparte la misma dirección de internet en su celular.
 - **Pendientes medianos que no se tocaron (a propósito, para no alargar):** el límite por compra no protege entre varios servidores a la vez; la IA podría escribir un teléfono de ayuda por su cuenta; la hoja de compartir no atrapa el foco del teclado; "llamada rápida al rato?" puede contarse como llamada.
+
+## 2026-12-15 — Publicación de hotfix-pago en producción
+- OpenAI sin saldo (429) dejaba el sitio sin IA. Se pasó a Claude con la llave de Anthropic: Sonnet 5.5 para el reporte Pro y Haiku 5.5 para demo y preguntas; OpenAI queda como último respaldo.
+- Sonnet 5.5 no acepta `thinking: disabled`; pide `between_tools`. Sin eso razonaba hasta agotar el límite y no devolvía texto (502). Arreglado, con Haiku de respaldo.
+- El reporte Pro tiene 300 s de función y 150 s para la IA.
+- Probado en Preview: pago de prueba, Pro desbloqueado, chat de 12 mil mensajes y pregunta a la IA. `main` se adelantó a `hotfix-pago` (f538c88) y el demo funciona en patternlabsai.com.
+- Rollback: Instant Rollback en Vercel al deploy de 2a6722b.
