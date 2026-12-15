@@ -61,6 +61,8 @@ export function modelChain(purpose: LlmPurpose): Target[] {
   const envKey = purpose === "demo" ? "AI_MODEL_DEMO" : purpose === "full" ? "AI_MODEL_PRO" : "AI_MODEL_QUESTION";
   const specs = [
     process.env[envKey],
+    // Si hay llave de Anthropic, Haiku es el respaldo antes de OpenAI.
+    process.env.ANTHROPIC_API_KEY ? "anthropic:claude-haiku-5-5" : undefined,
     DEFAULTS[purpose],
     "openai:gpt-6-luna",
     // Respaldo temporal: deja de existir el 14-ene-2027. Se puede apagar con AI_LEGACY_FALLBACK=0.
@@ -146,6 +148,10 @@ async function callOpenAiResponses(t: Target, req: LlmRequest, timeoutMs: number
       timeoutMs
     );
     lastStatus = status;
+    if (status !== 200) {
+      // Solo el tipo y mensaje de error de Anthropic; nunca el contenido del chat.
+      console.error("[llm] anthropic error", { model: t.model, status, type: data?.error?.type, msg: String(data?.error?.message ?? "").slice(0, 200) });
+    }
     if (status === 200 && data) {
       let text = "";
       for (const item of (data.output as Array<Record<string, any>>) ?? []) {
@@ -156,6 +162,12 @@ async function callOpenAiResponses(t: Target, req: LlmRequest, timeoutMs: number
       }
       if (!text && typeof data.output_text === "string") text = data.output_text;
       if (!text) {
+        console.error("[llm] anthropic sin texto", {
+          model: t.model,
+          stop: data.stop_reason,
+          parts: ((data.content as Array<Record<string, any>>) ?? []).map((p) => p.type),
+          out: data.usage?.output_tokens,
+        });
         // negativa del modelo o respuesta truncada: se intenta con el siguiente modelo
         throw new LlmError("respuesta vacía del modelo", 502);
       }
@@ -239,12 +251,22 @@ async function callAnthropic(t: Target, req: LlmRequest, timeoutMs: number): Pro
       timeoutMs
     );
     lastStatus = status;
+    if (status !== 200) {
+      // Solo el tipo y mensaje de error de Anthropic; nunca el contenido del chat.
+      console.error("[llm] anthropic error", { model: t.model, status, type: data?.error?.type, msg: String(data?.error?.message ?? "").slice(0, 200) });
+    }
     if (status === 200 && data) {
       let text = "";
       for (const part of (data.content as Array<Record<string, any>>) ?? []) {
         if (part.type === "text" && typeof part.text === "string") text += part.text;
       }
       if (!text) {
+        console.error("[llm] anthropic sin texto", {
+          model: t.model,
+          stop: data.stop_reason,
+          parts: ((data.content as Array<Record<string, any>>) ?? []).map((p) => p.type),
+          out: data.usage?.output_tokens,
+        });
         // Respuesta vacía (por ejemplo, se acabó el límite razonando): se intenta la siguiente variante.
         lastStatus = 502;
         continue;
