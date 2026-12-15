@@ -457,10 +457,19 @@ export function generateChat(spec: SynthSpec): string {
     return text;
   };
 
+  let weekIndex = -1;
+  let weekFactor = 1;
   for (let day = 0; day < spec.days; day++) {
     if (rand() > beh.active(day, spec.days)) continue;
     const curve = beh.volumeCurve ? beh.volumeCurve(day, spec.days) : 1;
-    let budget = Math.max(2, Math.round(spec.volume * curve * (0.5 + rand())));
+    // semanas con más y menos movimiento (trabajo, viajes, temporadas), como en la vida real
+    const week = Math.floor(day / 7);
+    if (week !== weekIndex) {
+      weekIndex = week;
+      weekFactor = 0.55 + rand() * 0.9 + 0.25 * Math.sin(week / 4.5 + spec.seed);
+      if (rand() < 0.07) weekFactor *= 0.3;
+    }
+    let budget = Math.max(2, Math.round(spec.volume * curve * weekFactor * (0.5 + rand())));
     const convs = Math.max(1, Math.min(4, Math.round(budget / 25) + (rand() < 0.4 ? 1 : 0)));
     const usedHours = new Set<number>();
     for (let c = 0; c < convs && budget > 0; c++) {

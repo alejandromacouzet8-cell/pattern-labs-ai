@@ -265,7 +265,7 @@ export function pickArchetype(stats: ChatStats, mode: ChatMode): ArchetypeId {
     ["melosos", clamp((affection - 10) / 25) * 0.7 + clamp(emojiRate / 0.5) * 0.3],
     [
       "logistica",
-      clamp(1 - avgWords / 6) * 0.4 + clamp(1 - stats.laughShare / 0.05) * 0.25 + clamp(1 - affection / 2) * 0.2 + clamp(1 - emojiRate / 0.08) * 0.15,
+      clamp(1 - (avgWords - 2) / 5) * 0.45 + clamp(1 - stats.laughShare / 0.06) * 0.3 + clamp(1 - affection / 3) * 0.25,
     ],
     ["destiempo", bothSlow * 0.7 + clamp(activeRatio / 0.6) * 0.3],
     ["constantes", clamp((streak - 45) / 120) * 0.6 + clamp((activeRatio - 0.75) / 0.25) * 0.4],

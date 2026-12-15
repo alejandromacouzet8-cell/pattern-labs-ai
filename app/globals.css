@@ -1,328 +1,179 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Sistema de diseño de Pattern Labs (ver docs/design/design-system.md) */
+@theme {
+  --color-noche: #120c2e;
+  --color-noche-2: #1b1345;
+  --color-noche-3: #2a1f66;
+  --color-linea: #3a2d82;
+  --color-papel: #f6f2ff;
+  --color-niebla: #d9d2f5;
+  --color-bruma: #b3a9d9;
+  --color-marca: #eeff41;
+  --color-lila: #b79cff;
+  --color-roja: #ff4572;
+  --color-verde: #2af5a3;
+
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-burbuja: 26px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-noche);
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-@keyframes glowPulse {
-  0% {
-    box-shadow:
-      0 0 16px rgba(236, 72, 153, 0.45),
-      0 0 32px rgba(56, 189, 248, 0.35);
-    transform: translateY(0);
-  }
-  50% {
-    box-shadow:
-      0 0 28px rgba(236, 72, 153, 0.75),
-      0 0 52px rgba(56, 189, 248, 0.55);
-    transform: translateY(-0.5px);
-  }
-  100% {
-    box-shadow:
-      0 0 16px rgba(236, 72, 153, 0.45),
-      0 0 32px rgba(56, 189, 248, 0.35);
-    transform: translateY(0);
-  }
+  margin: 0;
+  background: var(--color-noche);
+  color: var(--color-papel);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-.btn-glow {
-  animation: glowPulse 2.8s ease-in-out infinite;
+/* Voz 1: titulares y números. Condensada y gruesa. */
+.display {
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+.numero {
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.04em;
+  line-height: 0.82;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ===========================
-   Animaciones Orbitales Premium
-=========================== */
-
-@keyframes orbit {
-  0% {
-    transform: rotate(0deg) translateX(150px) rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg) translateX(150px) rotate(-360deg);
-  }
+/* Burbuja: la voz de la IA. Tres esquinas redondas y una en pico. */
+.burbuja {
+  border-radius: var(--radius-burbuja) var(--radius-burbuja) var(--radius-burbuja) 6px;
+}
+.burbuja-der {
+  border-radius: var(--radius-burbuja) var(--radius-burbuja) 6px var(--radius-burbuja);
 }
 
-@keyframes orbit-reverse {
-  0% {
-    transform: rotate(0deg) translateX(110px) rotate(0deg);
-  }
-  100% {
-    transform: rotate(-360deg) translateX(110px) rotate(360deg);
-  }
+/* Evidencia del chat: marcada con marcatextos. */
+.marcado {
+  background: var(--color-marca);
+  color: var(--color-noche);
+  padding: 0.05em 0.3em;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-15px);
-  }
+:where(a, button, input, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-marca);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.sobre-claro :where(a, button, input, summary, [tabindex]):focus-visible {
+  outline-color: var(--color-noche);
 }
 
-@keyframes pulse-glow {
-  0%, 100% {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.2);
-  }
+::selection {
+  background: var(--color-marca);
+  color: var(--color-noche);
 }
 
-@keyframes gradient-shift {
-  0%, 100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes rotate-slow {
+/* Barras de "el patrón" que crecen una sola vez al aparecer. */
+@keyframes crecer {
   from {
-    transform: rotate(0deg);
+    transform: scaleY(0.02);
   }
   to {
-    transform: rotate(360deg);
+    transform: scaleY(1);
   }
 }
-
-@keyframes border-beam {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
+.barra {
+  transform-origin: bottom;
+  animation: crecer 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* Clases de utilidad */
-.animate-orbit {
-  animation: orbit 30s linear infinite;
-}
-
-.animate-orbit-reverse {
-  animation: orbit-reverse 25s linear infinite;
-}
-
-.animate-float {
-  animation: float 5s ease-in-out infinite;
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 4s ease-in-out infinite;
-}
-
-.animate-gradient {
-  background-size: 200% 200%;
-  animation: gradient-shift 5s ease infinite;
-}
-
-.animate-rotate-slow {
-  animation: rotate-slow 30s linear infinite;
-}
-
-/* ===========================
-   Animaciones Modal de Subida
-=========================== */
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(100%);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95) translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes marching-ants {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: -24;
-  }
-}
-
-@keyframes flash {
-  0% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes shimmer-progress {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(200%);
-  }
-}
-
-.animate-slide-up {
-  animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-marching-ants {
-  animation: marching-ants 0.5s linear infinite;
-}
-
-.animate-flash {
-  animation: flash 0.5s ease-out forwards;
-}
-
-.animate-shimmer {
-  animation: shimmer-progress 1.5s ease-in-out infinite;
-}
-
-/* ===========================
-   Staggered Animation Support
-=========================== */
-.animate-fade-in {
-  animation: fade-in 0.4s ease-out both;
-}
-
-@keyframes fade-in-up {
+@keyframes aparecer {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
+.aparecer {
+  animation: aparecer 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 
-.animate-fade-in-up {
-  animation: fade-in-up 0.4s ease-out forwards;
+@keyframes pulso {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+.pulso {
+  animation: pulso 1.4s ease-in-out infinite;
+}
+
+/* Demo de la landing: cuatro slides de ejemplo que se turnan, sin JavaScript. */
+@keyframes turno {
+  0%,
+  22% {
+    opacity: 1;
+    visibility: visible;
+  }
+  25%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.demo-slide {
   opacity: 0;
+  visibility: hidden;
+  animation: turno 16s linear infinite;
+}
+.demo-slide:nth-child(2) {
+  animation-delay: 4s;
+}
+.demo-slide:nth-child(3) {
+  animation-delay: 8s;
+}
+.demo-slide:nth-child(4) {
+  animation-delay: 12s;
 }
 
-/* ===========================
-   Custom Scrollbar (Desktop)
-=========================== */
-@media (min-width: 1024px) {
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: rgba(15, 23, 42, 0.6);
-    border-radius: 4px;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: rgba(100, 116, 139, 0.4);
-    border-radius: 4px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.6);
-  }
-
-  /* Firefox */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, 0.4) rgba(15, 23, 42, 0.6);
-  }
-}
-
-/* ===========================
-   Score Gauge Animation
-=========================== */
-@keyframes score-reveal {
-  from {
-    stroke-dashoffset: 251;
-  }
-}
-
-.animate-score-reveal {
-  animation: score-reveal 1.5s ease-out forwards;
-}
-
-/* Reduce motion para accesibilidad */
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .animate-fade-in-up,
-  .animate-slide-up,
-  .animate-scale-in,
-  .animate-marching-ants,
-  .animate-flash,
-  .animate-shimmer,
-  .animate-pulse-glow,
-  .animate-orbit,
-  .animate-orbit-reverse,
-  .animate-float,
-  .animate-score-reveal {
-    animation: none !important;
+  .barra,
+  .aparecer,
+  .pulso {
+    animation: none;
   }
+  .demo-slide {
+    animation: none;
+  }
+  .demo-slide:first-child {
+    opacity: 1;
+    visibility: visible;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
 
-  .animate-fade-in,
-  .animate-fade-in-up,
-  .animate-slide-up,
-  .animate-scale-in {
-    opacity: 1 !important;
-    transform: none !important;
-  }
+/* Área segura en teléfonos con barra inferior. */
+.pb-seguro {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+.pt-seguro {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
 }

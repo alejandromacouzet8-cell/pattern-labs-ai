@@ -14,6 +14,7 @@ export { computeStats, computeMoments, yearWindow, dayString } from "./stats";
 export { computeDerived, computeScore, computeInvestment, computeInterest, pickArchetype, computeAwards, mainPair, ARCHETYPE_IDS } from "./metrics";
 export { buildSample, retrieveForQuestion, HEAD_CHARS } from "./sample";
 export { scanSafety } from "./safety";
+export { buildStrip, type PatternStrip } from "./strip";
 export { aliasLabel, aliasLetter, buildScrubber, deanonymize, displayName, initial } from "./anonymize";
 
 export const DEMO_SAMPLE_BUDGET = 22_000;
