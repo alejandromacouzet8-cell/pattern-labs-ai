@@ -96,11 +96,11 @@ export function PaywallPanel({
         ))}
       </ul>
 
-      {left > 0 && onUseExisting ? (
+      {entitlement && onUseExisting ? (
         <div className="mt-5 rounded-2xl border-[1.5px] border-marca px-4 py-4">
-          <p className="text-[16px] font-semibold">{fill(left === 1 ? t.existingOne : t.existing, { n: left })}</p>
-          <Button onClick={onUseExisting} className="mt-3 w-full">
-            {t.useExisting}
+          <p className="text-[16px] font-semibold">{left > 0 ? fill(left === 1 ? t.existingOne : t.existing, { n: left }) : t.recoverTitle}</p>
+          <Button variant={left > 0 ? "primary" : "secondary"} onClick={onUseExisting} className="mt-3 w-full">
+            {left > 0 ? t.useExisting : t.recover}
           </Button>
         </div>
       ) : null}

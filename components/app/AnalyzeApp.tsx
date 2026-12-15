@@ -198,6 +198,10 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
           } else if (paid && returned) {
             setPhase("report");
             void buildPro(pid!);
+          } else if (returned) {
+            // Pago pendiente o no confirmado: el aviso se ve en el reporte, no dentro de las slides.
+            setPhase("report");
+            if (!state.demo) void runDemo();
           } else {
             setSlide(state.slide || 0);
             if (wasCanceled) {
@@ -460,8 +464,10 @@ export function AnalyzeApp({ locale, dict }: { locale: Locale; dict: Dict }) {
     }
   }, [slides]);
 
+  // Con una compra confirmada siempre se ofrece usarla: el servidor decide si cubre este chat
+  // (análisis disponibles, o el mismo chat que ya se pagó).
   const useExisting =
-    purchaseId && entitlement && entitlement.analysesUsed < entitlement.analysesAllowed && !pro
+    purchaseId && entitlement && !pro
       ? () => {
           setPhase("report");
           void buildPro(purchaseId);

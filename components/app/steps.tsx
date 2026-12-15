@@ -2,10 +2,11 @@
 
 // Pasos antes del Wrapped: sacar el chat de WhatsApp, leerlo y confirmar quién es quién.
 import Link from "next/link";
-import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { displayName, type AnalysisBundle, type ChatMode, type Locale, type PatternStrip as Strip } from "@/lib/chat";
 import { fill, href, type Dict } from "@/lib/i18n";
 import { externalBrowserUrl, type InApp, type Os } from "@/lib/client/device";
+import { getAttribution } from "@/lib/client/track";
 import type { Formatter } from "@/lib/client/format";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { PatternStrip } from "@/components/ui/PatternStrip";
@@ -51,13 +52,30 @@ export function ExportStep({
   const [over, setOver] = useState(false);
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const consent = useRef<HTMLLabelElement>(null);
   const id = useId();
   const steps = tab === "ios" ? t.stepsIos : t.stepsAndroid;
-  const external = inApp ? externalBrowserUrl(os) : null;
+  // Al saltar al navegador del sistema se pierde la sesión: la campaña de origen viaja en el enlace.
+  const [external, setExternal] = useState<string | null>(null);
+  useEffect(() => {
+    if (!inApp) return setExternal(null);
+    try {
+      const url = new URL(window.location.href);
+      for (const [k, v] of Object.entries(getAttribution())) if (v && !url.searchParams.has(k)) url.searchParams.set(k, v);
+      setExternal(externalBrowserUrl(os, url.href));
+    } catch {
+      setExternal(externalBrowserUrl(os));
+    }
+  }, [inApp, os]);
+
+  const askConsent = () => {
+    setNeedAdult(true);
+    consent.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
 
   const pick = () => {
     if (!adult) {
-      setNeedAdult(true);
+      askConsent();
       return;
     }
     input.current?.click();
@@ -69,7 +87,7 @@ export function ExportStep({
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
     if (!adult) {
-      setNeedAdult(true);
+      askConsent();
       return;
     }
     onFile(file);
@@ -146,7 +164,7 @@ export function ExportStep({
       </ol>
       </div>
 
-      <label className="mt-6 flex cursor-pointer items-start gap-3 text-[16px] leading-snug">
+      <label ref={consent} className="mt-6 flex cursor-pointer items-start gap-3 text-[16px] leading-snug">
         <input
           type="checkbox"
           checked={adult}
@@ -169,10 +187,14 @@ export function ExportStep({
         </p>
       ) : null}
 
-      <div className={`mt-4 rounded-[28px] ${over ? "outline outline-[3px] outline-offset-4 outline-marca" : ""}`}>
-        <Button onClick={pick} className="w-full">
-          <IconFile size={22} /> {over ? t.drop : t.pick}
-        </Button>
+      {/* El botón principal se queda a la vista aunque la persona esté leyendo los pasos. */}
+      <div className="pb-seguro sticky bottom-0 z-10 -mx-5 mt-4 bg-noche/95 px-5 pt-3 backdrop-blur">
+        <div className={`rounded-[28px] ${over ? "outline outline-[3px] outline-offset-4 outline-marca" : ""}`}>
+          <Button onClick={pick} className="w-full">
+            <IconFile size={22} /> {over ? t.drop : t.pick}
+          </Button>
+        </div>
+        <p className="mt-2 text-center text-[14px] text-bruma">{t.pickNote}</p>
       </div>
       <input
         ref={input}
@@ -188,7 +210,6 @@ export function ExportStep({
           if (file) onFile(file);
         }}
       />
-      <p className="mt-2 text-center text-[14px] text-bruma">{t.pickNote}</p>
 
       {error ? (
         <p role="alert" className="mt-4 rounded-2xl border-[1.5px] border-roja/70 bg-roja/10 px-4 py-3 text-[16px] leading-snug">
