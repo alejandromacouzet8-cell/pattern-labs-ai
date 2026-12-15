@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pattern Labs AI
 
-## Getting Started
+El Wrapped de tu chat de WhatsApp: [patternlabsai.com](https://patternlabsai.com).
 
-First, run the development server:
+La persona elige su chat exportado, el navegador lo lee y calcula los números, y a la IA solo va una muestra sin nombres para redactar el reporte. El reporte Pro se paga una vez con Stripe.
+
+## Correrlo en tu máquina (sin llaves)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+STRIPE_FAKE=1 AI_FAKE=1 STRIPE_PRICE_SINGLE=price_fake npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Con esas variables el pago y la IA son de mentiras: sirve para ver todo el flujo sin gastar. En Vercel esos interruptores no se pueden activar. Para usar la IA y Stripe de verdad, copia `.env.example` a `.env.local` y llena las llaves (Stripe en modo test).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Comandos
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor local |
+| `npm run build` | Compila (incluye revisión de tipos) |
+| `npm test` | Pruebas del motor, de las compras y de las rutas |
+| `npm run synth` | Escribe chats inventados de prueba en `tmp-e2e/` |
+| `npm run eval` | Evalúa la IA con los 20 chats inventados (calidad, tiempo y costo) |
+| `npm run content` | Genera tarjetas 9:16 de ejemplo para redes en `tmp-content/` |
 
-## Learn More
+## Dónde leer
 
-To learn more about Next.js, take a look at the following resources:
+- `docs/PLAYBOOK.md`: cómo operar, publicar, reembolsar y qué mirar cada día.
+- `docs/DECISIONES.md`: qué se decidió y por qué.
+- `docs/estrategia.md`: posicionamiento, precios y plan.
+- `docs/research/`: competencia, auditoría, IA y Stripe, seguridad y legal.
+- `docs/marketing/`: guiones, calendario, creadoras, métricas y borradores.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Reglas
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Solo chats inventados en pruebas, demos y contenido. Nunca conversaciones reales.
+- Nada de contenido de chats en logs.
+- `main` es producción: se publica desde un Pull Request después de pasar el checklist del playbook.
