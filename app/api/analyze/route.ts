@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import OpenAI from "openai";
+import { callLlm, parseJsonLoose } from "../../../lib/ai/llm";
 import {
   chatFingerprint,
   publicEntitlement,
@@ -335,14 +335,6 @@ type AnalyzeResult = {
 };
 
 /* =======================
-   OpenAI Client
-======================= */
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-});
-
-/* =======================
    Prompt (ANTI-GENÉRICO)
 ======================= */
 
@@ -573,17 +565,10 @@ export async function POST(req: Request) {
        LLAMADA A OPENAI
     ======================= */
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      temperature: 0.2,
-      messages: [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT,
-        },
-        {
-          role: "user",
-          content: `
+    const llm = await callLlm({
+      purpose: isFullMode ? "full" : "demo",
+      system: SYSTEM_PROMPT,
+      user: `
 MODO: ${isFullMode ? "FULL (devuelve EXACTAMENTE 8 patrones con evidencia: 2 Emoción, 2 Dinámica, 2 Fortaleza, 2 Riesgo)" : "DEMO (devuelve EXACTAMENTE 6 patrones: los 3 primeros son los MÁS impactantes y serán 100% visibles, los 3 siguientes aparecerán como preview bloqueado. Mezcla categorías: Emoción, Dinámica, Fortaleza, y al menos 1 Riesgo)"}
 
 ═══════════════════════════════════════════════════════════
@@ -630,45 +615,12 @@ Reglas:
 CHAT (${wasTruncated ? 'muestra reciente' : 'completo'}):
 ${processedText}
 `,
-        },
-      ],
+      json: "object",
+      maxOutputTokens: isFullMode ? 5000 : 2800,
     });
 
-    const aiText =
-      completion.choices[0]?.message?.content?.trim() ?? "";
-
-
-    /* =======================
-       PARSEO CON TOLERANCIA A ERRORES COMUNES
-    ======================= */
-
-    let parsed: any;
-
-    // Limpiar JSON de errores comunes de la IA (comas extra, etc.)
-    const cleanJson = (text: string) => {
-      return text
-        // Quitar comas antes de } o ]
-        .replace(/,(\s*[}\]])/g, '$1')
-        // Quitar comas dobles
-        .replace(/,,+/g, ',');
-    };
-
-    try {
-      parsed = JSON.parse(cleanJson(aiText));
-    } catch (err) {
-      console.error("[analyze] la IA devolvió JSON inválido (", aiText.length, "caracteres )");
-      // Intentar extraer JSON del texto (a veces la IA agrega texto antes/después)
-      const jsonMatch = aiText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        try {
-          parsed = JSON.parse(cleanJson(jsonMatch[0]));
-        } catch {
-          throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
-        }
-      } else {
-        throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
-      }
-    }
+    // parseJsonLoose tolera texto alrededor del JSON y comas sobrantes
+    const parsed: any = parseJsonLoose(llm.text.trim());
 
     /* =======================
        RESULTADO FINAL - Unified Schema

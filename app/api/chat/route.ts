@@ -1,5 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
-import OpenAI from "openai";
+import { callLlm } from "../../../lib/ai/llm";
 import {
   chatBelongsToPurchase,
   chatFingerprint,
@@ -12,10 +12,6 @@ import {
 import { clientKey, rateLimit } from "../../../lib/server/rate-limit";
 
 export const maxDuration = 60;
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-});
 
 // Máximo 80,000 caracteres de chat para evitar exceder límite de tokens
 // WhatsApp chats tienen ratio ~1:1 caracteres:tokens por emojis/formato
@@ -504,24 +500,20 @@ PREGUNTA DEL USUARIO:
 ${question}
 `.trim();
 
-    // ✅ FIX: Usar OpenAI SDK correctamente (esto resuelve el error "not found")
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      temperature: 0.4,  // Un poco más creativo para análisis profundo
-      max_tokens: 1500,  // Más espacio para respuestas estructuradas con datos
-      messages: [
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
+    // El contexto (instrucciones + chat) va primero y la pregunta al final: así las siguientes
+    // preguntas del mismo chat aprovechan la caché de prompt del proveedor.
+    const split = prompt.lastIndexOf("PREGUNTA DEL USUARIO:");
+    const llm = await callLlm({
+      purpose: "question",
+      system: split > 0 ? prompt.slice(0, split).trim() : prompt,
+      user: split > 0 ? prompt.slice(split).trim() : question,
+      json: null,
+      maxOutputTokens: 1800,
+      cacheable: true,
     });
 
-
-    let answer =
-      completion.choices[0]?.message?.content?.trim() ??
-      "No pude generar una respuesta.";
+    let answer = llm.text.trim() || "No pude generar una respuesta.";
 
     // Limpiar símbolos de markdown que puedan aparecer
     answer = answer
