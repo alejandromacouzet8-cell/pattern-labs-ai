@@ -47,6 +47,7 @@ export const es = {
 
   landing: {
     h1: "Tu chat de WhatsApp tiene un patrón.",
+    ogSubtitle: "Sube tu chat y mira los números reales de tu relación. Gratis.",
     sub: "Súbelo y mira los números reales de tu relación: quién escribe más, quién busca a quién y a qué hora hablan. Gratis, sin instalar nada.",
     trust: "Tu chat se lee en tu teléfono. A la IA solo va una muestra sin nombres y no la guardamos.",
     patternCaption: "Chat de ejemplo: un año, semana por semana. Amarillo, Mariana; lila, Diego.",
@@ -212,11 +213,14 @@ export const es = {
     pickNote: "Acepta el .zip de iPhone y el .txt de Android.",
     drop: "Suelta tu archivo aquí",
     inAppTitle: { tiktok: "¿El navegador de TikTok no te deja elegir el archivo?", instagram: "¿El navegador de Instagram no te deja elegir el archivo?", other: "¿No te deja elegir el archivo?" },
-    inAppOpen: { ios: "Abrir en Safari", android: "Abrir en Chrome" },
+    inAppOpen: { ios: "Abrir en Safari", android: "Abrir en mi navegador" },
     inAppManual: "También puedes tocar los tres puntos de arriba y elegir “Abrir en el navegador”.",
     copyLink: "Copiar enlace",
     copied: "Enlace copiado",
     sampleLink: "Probar con un chat de ejemplo",
+    sampleCta: "Ahora con mi chat",
+    sampleNote: "Este es un chat de ejemplo inventado. Con tu chat, aquí aparece la lectura de la IA.",
+    privacyShort: "Tu chat se lee en tu teléfono. A la IA solo va una muestra sin nombres y no la guardamos.",
 
     // ---- lectura
     reading: "Leyendo tu chat…",
@@ -238,8 +242,8 @@ export const es = {
     },
 
     // ---- confirmación
-    confirmTwo: "Leímos {total} mensajes entre {a} y {b} desde {since}.",
-    confirmGroup: "Leímos {total} mensajes de {count} personas desde {since}.",
+    confirmTwo: "Leímos {total} mensajes entre {a} y {b} desde el {since}.",
+    confirmGroup: "Leímos {total} mensajes de {count} personas desde el {since}.",
     who: "¿Quién eres tú?",
     whoSkip: "Prefiero no decir",
     whoMore: "Ver más nombres",
@@ -253,7 +257,7 @@ export const es = {
     cardStreak: "días seguidos hablando, su racha más larga",
     aiWorking: "La IA está leyendo una muestra sin nombres para explicarte estos números. Tu archivo no sale de tu teléfono.",
     aiReady: "La IA ya terminó de leer.",
-    storedNote: "Guardamos tu resultado en este navegador por 7 días para que no tengas que subirlo otra vez.",
+    storedNote: "Tu chat y tu resultado se quedan guardados solo en este navegador por 7 días, para que no tengas que subirlo otra vez. Puedes borrarlos cuando quieras.",
     deleteLocal: "Borrar mis datos de este dispositivo",
     deleted: "Listo, ya no queda nada guardado en este dispositivo.",
     newChat: "Analizar otro chat",
@@ -326,6 +330,7 @@ export const es = {
         counts: "{a}, {na} veces · {b}, {nb}",
         note: "Contamos como inicio el primer mensaje después de 6 horas de silencio.",
         teaser: "Uno de los dos empieza el {pct}% de las conversaciones.",
+        teaserEven: "Casi se buscan por igual. Mira quién va un poquito adelante.",
       },
       response: {
         kicker: "Quién contesta más rápido",
@@ -363,6 +368,7 @@ export const es = {
         },
         note: "Índice de 0 a 100 que combina seis conductas del chat. Mide lo que cada quien hace aquí, no lo que siente.",
         teaser: "Uno de los dos pone bastante más que el otro.",
+        teaserEven: "Medimos seis conductas para ver quién pone más en este chat.",
       },
       evolution: {
         kicker: "Cómo cambió",
@@ -374,6 +380,7 @@ export const es = {
         silenceYou: "Su silencio más largo: {days} días, del {from} al {to}. Lo rompiste tú.",
         note: "Comparamos los mensajes por día del primer tercio del periodo contra el último.",
         teaser: "Su ritmo cambió {pct}% del inicio al final.",
+        teaserFlat: "Mira cómo se movió su ritmo mes a mes.",
       },
       ranking: {
         kicker: "Quién escribe más",
@@ -405,6 +412,7 @@ export const es = {
         score: "Pattern Score",
         scoreNote: "Mide la comunicación en este chat, no el valor de la relación.",
         make: "Haz el tuyo gratis",
+        seeReport: "Ver mi reporte",
         sober: "Este chat merece verse con calma",
         soberBody: "Encontramos mensajes que pueden ser señal de una situación difícil. Por eso no le pusimos etiqueta ni calificación.",
       },
@@ -413,7 +421,12 @@ export const es = {
     // ---- paywall
     paywall: {
       title: "Desbloquea tu reporte completo",
+      unlock: "Desbloquear mi reporte",
+      existing: "Tienes {n} análisis disponibles de tu compra.",
+      existingOne: "Tienes 1 análisis disponible de tu compra.",
+      useExisting: "Usarlo en este chat",
       locked: "Parte del reporte Pro",
+      lockedAlso: "En Pro también ves quién contesta más rápido, quién deja en visto y cómo cambió todo mes a mes.",
       includes: "El reporte Pro incluye",
       items: [
         "8 patrones con citas reales de tu chat",
@@ -430,7 +443,7 @@ export const es = {
       popular: "El más elegido",
       cta: "Desbloquear por {price}",
       opening: "Abriendo el pago seguro…",
-      terms: "Pago único, no es suscripción. Si no te sirve, te devolvemos tu dinero en 7 días.",
+      terms: "Pago único, no es suscripción. Si no te sirve, escríbenos dentro de 14 días y te devolvemos tu dinero.",
       methods: "Apple Pay, Google Pay o tarjeta. Pago procesado por Stripe.",
       keepFree: "Seguir con la versión gratis",
       canceled: "No se hizo ningún cobro. Tu Wrapped gratis sigue aquí.",
@@ -447,6 +460,9 @@ export const es = {
       used: "Esta compra ya se usó con otro chat. Cada compra cubre un chat.",
       wrongChat: "Tu compra está ligada a otro chat. Elige el mismo archivo con el que pagaste.",
       proBuilding: "La IA está escribiendo tu reporte Pro. Tarda cerca de un minuto.",
+      ready: "Tu reporte Pro está listo.",
+      retries: "Este reporte ya se generó varias veces. Escríbenos y lo revisamos.",
+      proFailed: "Tu pago está confirmado, pero la IA no pudo terminar tu reporte. No se descontó nada; intenta de nuevo.",
     },
 
     // ---- reporte
@@ -536,6 +552,12 @@ export const es = {
       violence: "Violencia en la pareja o familiar",
       other: "Buscar ayuda en otro país",
       note: "Si estás en peligro inmediato, llama al número de emergencias de tu país.",
+      country: "País",
+      call: "Llamar al {phone}",
+      site: "Abrir sitio",
+      auto: "Este aviso sale de una búsqueda automática de palabras y puede equivocarse. Nadie leyó tu chat y no le avisamos a nadie.",
+      device: "Si alguien revisa tu teléfono, toma en cuenta que quedan el historial del navegador y el registro de llamadas.",
+      reviewed: "Números revisados el {date}.",
     },
   },
 

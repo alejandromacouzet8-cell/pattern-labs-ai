@@ -74,12 +74,15 @@ export async function loadState(): Promise<SavedState | null> {
   return v;
 }
 
-export async function clearAll(): Promise<void> {
+/** Borra el chat y el resultado de este dispositivo. La compra se olvida salvo que se pida conservarla. */
+export async function clearAll(opts: { keepPurchase?: boolean } = {}): Promise<void> {
   await tx("readwrite", (s) => s.clear());
+  if (opts.keepPurchase) return;
   try {
     window.localStorage.removeItem(PURCHASE_KEY);
+    window.localStorage.removeItem("patternlabs_purchase");
   } catch {
-    // modo privado
+    // sin acceso a localStorage no hay nada que borrar
   }
 }
 

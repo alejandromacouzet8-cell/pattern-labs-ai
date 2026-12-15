@@ -78,6 +78,16 @@ body {
   outline-color: var(--color-noche);
 }
 
+/* Opciones tipo "chip": el foco del radio oculto se ve en su etiqueta. */
+label:has(> input.sr-only:focus-visible) {
+  outline: 3px solid var(--color-marca);
+  outline-offset: 3px;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
 ::selection {
   background: var(--color-marca);
   color: var(--color-noche);

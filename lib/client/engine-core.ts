@@ -2,6 +2,7 @@
 import {
   analyzeChat,
   buildPayload,
+  buildScrubber,
   buildStrip,
   ChatParseError,
   QUESTION_RETRIEVAL_BUDGET,
@@ -25,6 +26,7 @@ export type EngineRequest =
   | { op: "rederive"; mode: ChatMode; self: number | null }
   | { op: "payload"; tier: "demo" | "full"; locale: Locale; self: number | null }
   | { op: "retrieve"; question: string }
+  | { op: "scrub"; text: string }
   | { op: "reset" };
 
 export class EngineError extends Error {
@@ -69,6 +71,9 @@ export function createCore() {
         }
         case "retrieve":
           return retrieveForQuestion(need().chat, req.question, QUESTION_RETRIEVAL_BUDGET);
+        case "scrub":
+          // Cambia los nombres de los participantes por su alias antes de mandar una pregunta a la IA.
+          return buildScrubber(need().chat.participants).scrub(req.text);
         case "reset":
           current = null;
           bundle = null;

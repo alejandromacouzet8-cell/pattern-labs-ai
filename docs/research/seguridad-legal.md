@@ -6,20 +6,20 @@
 - **Sitios que bloquean la lectura automática:** `gob.mx`, `gob.pe`, `chileatiende.gob.cl`, `gob.cl` y `faq.whatsapp.com` (este último sí se pudo leer con navegador). Para México y Perú la verificación es **indirecta**: título y URL oficiales que devuelve el buscador + otra fuente oficial que sí abrió. Se marca caso por caso.
 - **Convención de estado:** `[OK]` = confirmado en fuente oficial que se pudo leer · `[INDIRECTO]` = confirmado por título/URL oficial + segunda fuente · `[COMUNIDAD]` = solo fuentes no oficiales (parsers, foros, prensa) · `[NO VERIFICADO]` = no se pudo confirmar; **no mostrar al usuario** hasta confirmarlo.
 - **Esto no es asesoría legal.** Al final de la sección B hay una lista de lo que debe revisar un abogado (México y España).
-- No se tocó ningún otro archivo ni se ejecutó git.
+- No se modificó ningún otro archivo. Único comando git ejecutado: un `git status` de solo lectura, por error, sin commits ni cambios.
 
 ---
 
 ## Resumen ejecutivo (10 puntos)
 
-1. **Recursos de ayuda: 12 países cubiertos, con huecos reales.** México, España, EE. UU., Colombia, Argentina, Chile, Brasil y Canadá tienen los tres recursos verificados. Perú está verificado de forma indirecta. **Honduras no tiene línea de crisis emocional verificada; Guatemala y Ecuador tienen datos incompletos** (ver A.15). El JSON trae un campo `verified` para que el código no muestre lo dudoso.
+1. **Recursos de ayuda: 12 países cubiertos, con huecos reales.** España, EE. UU., Colombia, Argentina, Chile y Brasil tienen los tres recursos confirmados en fuente oficial. México y Perú quedan con verificación indirecta porque sus portales bloquean la lectura automática (en México, la Red Nacional de Refugios sí se confirmó directo). Canadá no tiene línea nacional de violencia (hay directorio por provincia). **Honduras no tiene línea de crisis emocional verificada; Guatemala y Ecuador tienen datos incompletos** (ver A.15). El JSON trae un campo `verified` para que el código no muestre lo dudoso.
 2. **México cambió de línea de violencia:** hoy la línea federal es la **Línea de las Mujeres 079, opción 1** (opera desde mayo de 2025, 24/7); la **Línea de la Vida 800 911 2000** sigue vigente para crisis emocional, y la **Red Nacional de Refugios 800 822 4460** sigue vigente y ya tiene WhatsApp.
 3. **Las líneas de violencia son casi todas "para mujeres"** (079, 016, 144, 155, 180, 1455). La pantalla debe ofrecer siempre emergencias + apoyo emocional para cualquier persona y no asumir género.
 4. **México, datos personales:** rige la **nueva LFPDPPP (DOF 20-mar-2025)**; la autoridad ya no es el INAI sino la **Secretaría Anticorrupción y Buen Gobierno**. El aviso debe listar los datos tratados **señalando los sensibles**, separar finalidades que requieren consentimiento, y el **simplificado** (web) debe traer identidad, datos, finalidades y opciones para limitar uso + liga al integral. Los datos sensibles exigen consentimiento **expreso y por escrito** (casilla/firma electrónica).
 5. **RGPD sí aplica si se vende a España** (precios por país, idioma, clientes allá). El usuario queda cubierto por la exención doméstica, **pero la app no**: Pattern Labs es responsable del tratamiento. El punto débil es el **tercero del chat** (no consiente) y las **categorías especiales**; se mitiga con seudonimización en el navegador, muestra mínima, cero almacenamiento y una sección pública "si alguien subió un chat donde apareces". Probable obligación de **representante en la UE (art. 27)**: revisar con abogado.
 6. **Banner de cookies: no hace falta** mientras solo haya Vercel Web Analytics (sin cookies, hash que se descarta a las 24 h) y almacenamiento local funcional. Sí hay que **informarlo** en el aviso/política. En cuanto se instale un pixel (Meta, TikTok, GA) el banner con consentimiento previo se vuelve obligatorio para la UE.
 7. **Consumo:** en México, precio total con impuestos visible, datos de contacto y domicilio antes de comprar, publicidad veraz y cláusulas que no pueden renunciar derechos ni mandar a tribunales extranjeros (LFPC arts. 7 Bis, 76 Bis, 90). En la UE, para no deber el desistimiento de 14 días hay que recabar **consentimiento expreso de ejecución inmediata + reconocimiento de que se pierde el derecho + confirmación por correo** (Directiva 2011/83, arts. 8.7 y 16).
-8. **Stripe México prohíbe** "psychic services and fortune tellers", "private investigators" y "telemedicine", además de negocios que faciliten violar la privacidad de terceros. El copy no puede sonar a adivinación ("descubre si te va a dejar"), espionaje ("revisa el chat de tu pareja") ni terapia/diagnóstico.
+8. **Stripe prohíbe en México** los servicios psíquicos y de adivinación, los investigadores privados y la telemedicina, además de cualquier negocio que facilite violar la privacidad de terceros. El copy no puede sonar a adivinación ("descubre si te va a dejar"), espionaje ("revisa el chat de tu pareja") ni terapia/diagnóstico.
 9. **Anuncios:** Meta prohíbe afirmar o insinuar atributos personales del espectador, incluida la salud mental ("¿La ansiedad por tu ex no te deja dormir?" no pasa); TikTok prohíbe resultados exagerados/garantizados, antes-y-después engañosos, exige etiquetar contenido generado con IA y prohíbe exponer o humillar a personas identificables. Usar siempre chats ficticios, sin nombres ni teléfonos reales.
 10. **Navegadores in-app:** `navigator.share` **no existe en WebView de Android** (sí en iOS); el selector de archivos en Android depende de que la app anfitriona lo implemente; `x-safari-https://` funcionaba desde iOS 17 pero hay reportes de 2026 de que Instagram ya lo intercepta. Conclusión: detectar el in-app browser y ofrecer "Abrir en el navegador" con instrucciones manuales como plan seguro. **WhatsApp cambió el flujo de exportación en iPhone** (ahora ofrece "con todo / con seleccionados / sin archivos") y **ya permite exportar desde WhatsApp Web/Windows/Mac**.
 
@@ -93,7 +93,7 @@
 
 ### A.9 Honduras
 
-- **Emergencias: 911** (Sistema Nacional de Emergencias). `[OK]` Sitio oficial: https://www.911.gob.hn/ (visto en el buscador; su encabezado también aparece en el sitio de la Policía) · verif. 15-dic.
+- **Emergencias: 911** (Sistema Nacional de Emergencias). `[INDIRECTO]` El sitio oficial https://www.911.gob.hn/ aparece en el buscador pero no se pudo abrir; el 911 figura en el encabezado del sitio de la Policía Nacional (https://policianacional.gob.hn/linea-114/) · verif. 15-dic.
 - **Crisis emocional: no hay línea nacional verificada.** `[NO VERIFICADO]` La prensa reporta que el 911 recibe unas 170 llamadas diarias de apoyo psicológico (El Heraldo, 16-oct-2025: https://www.elheraldo.hn/honduras/al-menos-170-llamadas-diarias-recibe-911-por-apoyo-psicologico-2025-DF27774403), pero no encontré una página oficial que describa el servicio, su horario o cómo pedirlo. La OPS documenta acciones de prevención en 2026 sin publicar un número (https://www.paho.org/es/noticias/10-8-2026-fortalecer-redes-apoyo-para-salvar-vidas-honduras-impulsa-acciones-para-prevenir). **En pantalla: mostrar 911 + directorio internacional.**
 - **Violencia doméstica: Línea 114** (Policía Nacional / Secretaría de Seguridad). Atención 24/7 a mujeres y menores víctimas de violencia; creada en 2005, integrada al 911 en 2015 y relanzada en enero de 2024. `[OK]` Fuente (reportaje oficial, oct-2024): https://policianacional.gob.hn/linea-114/ · verif. 15-dic (leído en vivo). Gratuidad: **no verificado**.
 
@@ -133,7 +133,7 @@
   "MX": {
     "emergency": { "name": "Emergencias", "phone": "911", "hours": "24/7", "url": null, "note": "", "verified": true },
     "crisis": { "name": "Línea de la Vida", "phone": "800 911 2000", "hours": "24/7", "url": "https://www.gob.mx/conasama/articulos/linea-de-la-vida-800-911-2000", "note": "Gratuita y confidencial. Salud mental, adicciones y crisis.", "verified": true },
-    "violence": { "name": "Línea de las Mujeres", "phone": "079", "hours": "24/7", "url": "https://www.gob.mx/mujeres", "note": "Marca 079 y elige la opción 1. Orientación legal y psicológica para mujeres.", "verified": true },
+    "violence": { "name": "Línea de las Mujeres", "phone": "079", "hours": "24/7", "url": "https://www.gob.mx/mujeres/prensa/si-vives-violencia-de-genero-no-estas-sola-llama-a-la-linea-de-las-mujeres-079-opcion-1-y-recibe-acompanamiento-integral", "note": "Marca 079 y elige la opción 1. Orientación legal y psicológica para mujeres.", "verified": true },
     "extra": [
       { "name": "Red Nacional de Refugios", "phone": "800 822 4460", "hours": "24/7", "url": "https://rednacionalderefugios.org.mx/linea-de-ayuda/", "note": "Lada gratuita. WhatsApp 55 6473 3004. CDMX: 55 5674 9695.", "verified": true }
     ]
@@ -322,6 +322,23 @@ Basadas en: recurso de la OMS para medios (actualización 2023) https://www.who.
 - **Conclusión:** con solo eso, **no hace falta banner**; sí una sección de "almacenamiento local y analítica" en la política. **Cambia** si se añade Meta Pixel, TikTok Pixel, Google Analytics o cualquier etiqueta publicitaria: ahí hace falta consentimiento previo para visitantes de la UE. Cookies de Stripe: si se usa Checkout alojado por redirección no se instalan en el dominio propio; si se carga Stripe.js en el sitio, Stripe coloca cookies antifraude (**no verificado aquí**; revisar su documentación de cookies).
 - En México basta con informar el uso de estas tecnologías y cómo deshabilitarlas (Reglamento, art. 14).
 
+**Qué debería decir el aviso de privacidad de este producto (sirve para México y la UE)**
+
+Propuesta propia a partir de los requisitos anteriores; el texto final debe revisarlo un abogado.
+
+1. **Quién responde:** nombre completo del operador, domicilio, correo de privacidad y, si aplica, representante en la UE.
+2. **Qué datos:** de la compra (correo, país, identificador de pago; la tarjeta la ve Stripe, no la app); del chat (una muestra de mensajes con los nombres sustituidos, que **puede contener datos sensibles**); técnicos (IP en registros del servidor, analítica agregada); y lo que se guarda en el dispositivo (reporte, idioma).
+3. **Qué no sale del dispositivo:** el archivo completo y las estadísticas se procesan en el navegador; no se guarda el chat en servidores propios.
+4. **Para qué:** finalidades necesarias (generar el reporte, cobrar, soporte, prevenir abuso, obligaciones fiscales) separadas de las opcionales (correos de novedades), con forma de negarse a las opcionales.
+5. **Consentimiento expreso** para tratar la muestra por si incluye datos sensibles, recabado con casilla antes de enviarla, y cómo revocarlo.
+6. **Datos de la otra persona del chat:** qué se hace con ellos, que no se usan para identificarla ni se guardan, y un correo para dudas u oposición.
+7. **A quién se envían:** proveedor de IA (país, que no entrena con los datos y cuánto retiene), Stripe (cobro; también trata datos por su cuenta para prevenir fraude), Vercel (alojamiento y analítica) y cualquier otro encargado; mecanismo para la UE (cláusulas tipo o DPF) y la cláusula de transferencias de la ley mexicana.
+8. **Cuánto se conserva cada cosa:** registros de compra, registros técnicos y lo que retiene cada proveedor.
+9. **Derechos y plazos:** ARCO en México (respuesta en 20 días), derechos RGPD en la UE (un mes) y autoridades: Secretaría Anticorrupción y Buen Gobierno y AEPD.
+10. **IA y decisiones automatizadas:** el reporte lo redacta una IA, puede equivocarse y no produce efectos legales sobre nadie.
+11. **Almacenamiento local y analítica:** sin cookies publicitarias; qué se guarda en el navegador y cómo borrarlo.
+12. **Solo mayores de 18**, medidas de seguridad, fecha de la última actualización y cómo se avisan los cambios.
+
 **Reglamento de IA de la UE (aviso)**
 
 - Las obligaciones de transparencia del art. 50 son exigibles desde el 2-ago-2026: avisar cuando alguien interactúa con IA y marcar el contenido generado; no se retrasaron con el paquete ómnibus. Fuente secundaria (Goodwin, 3-ago-2026): https://www.goodwinlaw.com/en/insights/publications/2026/08/alerts-technology-dpc-eu-ai-act-transparency-obligations-now-in-force · copia del 27-oct. Decir de forma visible que el reporte lo redacta una IA cubre lo básico. Si el análisis de texto cuenta como "reconocimiento de emociones" (la definición legal se apoya en datos biométricos): **no verificado; punto para abogado.**
@@ -372,7 +389,7 @@ Basadas en: recurso de la OMS para medios (actualización 2023) https://www.who.
 
 - Fuente: https://stripe.com/legal/restricted-businesses (actualizada el 22-sep-2026) · verif. 15-dic. `[OK]`
 - "Prohibido" = no se puede usar Stripe. "Restringido" = requiere revisión adicional y aprobación revocable.
-- **Prohibido en México específicamente** (entre otros): **psychic services and fortune tellers**, **private investigators or protection services**, **telemedicine**, investment services.
+- **Prohibido en México específicamente** (entre otros): **servicios psíquicos y adivinos**, **investigadores privados o servicios de protección**, **telemedicina** y servicios de inversión (la lista oficial está en inglés).
 - **Prohibido en general:** negocios que faciliten infringir **derechos de privacidad de terceros**; prácticas desleales o engañosas (afirmaciones desmesuradas, testimonios falsos, lo que Stripe considere predatorio); servicios sin valor añadido; marketing de "opción negativa" y pruebas con precios ocultos; contenido para adultos.
 - **Restringido en general:** citas en línea y matchmaking; telemedicina.
 - La página no menciona "spyware" o "stalkerware" con esas palabras; el riesgo entra por privacidad de terceros e investigadores privados.
@@ -387,7 +404,7 @@ Basadas en: recurso de la OMS para medios (actualización 2023) https://www.who.
 
 **Meta (Instagram/Facebook)**
 
-- **Atributos personales:** los anuncios no pueden afirmar ni insinuar atributos del espectador, entre ellos **salud física o mental**, orientación sexual, situación financiera vulnerable o nombre; tampoco compartir ni pedir información privada. Ejemplos de la propia política: "Depression counseling" pasa; una pregunta que da por hecho que el espectador tiene depresión, no. Se puede usar "tú/tu" si no va unido a un atributo. `[OK]` https://transparency.meta.com/policies/ad-standards/objectionable-content/privacy-violations-personal-attributes/ · verif. 15-dic (leído en vivo).
+- **Atributos personales:** los anuncios no pueden afirmar ni insinuar atributos del espectador, entre ellos **salud física o mental**, orientación sexual, situación financiera vulnerable o nombre; tampoco compartir ni pedir información privada. Según los ejemplos de la propia política, anunciar un servicio de apoyo para la depresión pasa; preguntarle al espectador si la depresión lo tiene mal, no. Se puede usar "tú/tu" si no va unido a un atributo. `[OK]` https://transparency.meta.com/policies/ad-standards/objectionable-content/privacy-violations-personal-attributes/ · verif. 15-dic (leído en vivo).
   - Aplicado: "Analiza tu chat y ve quién escribe más" pasa. "¿Tu ansiedad por tu ex no te deja dormir?" o "¿Eres dependiente emocional?" no.
 - **Salud y bienestar:** nada de lenguaje sensacionalista ni promesas de resultados concretos en un plazo sin matices. `[OK]` https://transparency.meta.com/policies/ad-standards/restricted-goods-services/health-wellness/ (copia sin fecha).
 - **Suicidio y autolesión:** prohibidas las referencias vagas a suicidio, memes depresivos y cualquier burla o detalle; no usar ese ángulo en creativos. `[OK]` https://transparency.meta.com/policies/ad-standards/objectionable-content/suicide-selfinjury-eating-disorders/ (copia sin fecha).
@@ -481,7 +498,7 @@ export function inAppBrowser(ua: string): string | null {
 
 ### C.3 Forzar "abrir en el navegador externo"
 
-- **iOS — `x-safari-https://dominio/ruta`:** abre la URL en Safari; funciona desde **iOS 17.0** según el autor de `inapp-spy` (comentario del 23-sep-2024 en el rastreador de WebKit). Apple no lo documenta y la petición de un esquema oficial sigue abierta. `[COMUNIDAD]` https://bugs.webkit.org/show_bug.cgi?id=240025 · verif. 15-dic.
+- **iOS — `x-safari-https://dominio/ruta`:** abre la URL en Safari; funciona desde **iOS 17.0** según un comentario del 23-sep-2024 en el rastreador de WebKit (lo firma quien, por el nombre de usuario, mantiene `inapp-spy`). Apple no lo documenta y la petición de un esquema oficial sigue abierta. `[COMUNIDAD]` https://bugs.webkit.org/show_bug.cgi?id=240025 · verif. 15-dic.
   - **Advertencia 2026:** un desarrollador reporta que Instagram ya intercepta `x-safari-https://` y que `window.open` o los redireccionamientos sin gesto fallan; lo que le funcionó fue Universal Links (requiere app propia) o `googlechromes://` (abre Chrome si está instalado, con aviso del sistema). `[COMUNIDAD]` https://dev.to/jplogix/escaping-instagrams-in-app-browser-on-ios-and-why-its-so-hard-58om · verif. 14-dic. Tratarlo como "intentar y, si no cambia nada en 1–2 s, mostrar instrucciones".
   - Otras salidas imperfectas documentadas: `x-web-search://?…` (abre una búsqueda) y `shortcuts://` (abre Atajos). `[COMUNIDAD]` https://blog.master.dev/the-pitfalls-of-in-app-browsers/ (jul-2024) · verif. 14-dic.
 - **Android — intent:** sintaxis oficial `intent://HOST/RUTA#Intent;scheme=https;package=PAQUETE;S.browser_fallback_url=URL_CODIFICADA;end`. Chrome solo lanza el intent si viene de un gesto del usuario. `[OK]` https://developer.chrome.com/docs/android/intents · verif. 14-dic.
@@ -503,7 +520,7 @@ export function inAppBrowser(ua: string): string | null {
   - Firefox Android: `share` sí, archivos no. Escritorio: Chrome 128+ (antes solo Windows/ChromeOS), Safari 12.1+ (archivos 14).
 - **¿Directo a Instagram Stories desde la web? No.** "Sharing to Stories" es solo para apps nativas: en Android un intent `com.instagram.share.ADD_TO_STORY` y en iOS el esquema `instagram-stories://share` con la imagen en el portapapeles del sistema; exige un Facebook App ID desde enero de 2023. Una página web no puede poner la imagen en ese portapapeles. `[OK]` https://developers.facebook.com/docs/instagram-platform/sharing-to-stories (copia sin fecha).
 - **Flujo recomendado:** botón "Compartir" → `navigator.share({ files: [png] })` → el usuario elige Instagram en la hoja del sistema y ahí "Historia". Respaldos: (1) mostrar la imagen para mantener presionada y guardar; (2) descarga normal en navegadores de escritorio. En navegador interno de Android, saltar directo al respaldo.
-- Imagen de historia: 1080×1920 (9:16); el mínimo que pide Meta para fondos es 720×1280.
+- Imagen de historia: 1080×1920 en 9:16 (recomendación propia); el mínimo que pide Meta para fondos en su flujo nativo es 720×1280.
 
 ### C.5 Exportación de WhatsApp hoy
 
@@ -535,7 +552,7 @@ iPhone, portugués (BR)    [15/12/2026 19:14:36] João: cheguei
 iPhone, con puntos        [15.01.24, 10:30:45] Sender: Message
 Android, español 24 h     15/12/2026, 19:14 - Ana: ya llegué
 Android, español 12 h     15/12/2026, 7:14 p. m. - Ana: ya llegué
-Android, español antiguo  23/6/2014 4:48 p. m. - Manuel A.: No quiere venir
+Android, español antiguo  23/6/2014 4:48 p. m. - Ana: ya llegué
 Android, inglés (EE. UU.) 1/15/24, 10:30 AM - John: Hi
 Android, portugués (BR)   15/12/2026 19:14 - João: cheguei
 Android, con puntos       26.10.2025, 20:40 - Sender: Message

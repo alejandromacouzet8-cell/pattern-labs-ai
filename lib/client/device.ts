@@ -13,7 +13,7 @@ export function detectInApp(ua = typeof navigator !== "undefined" ? navigator.us
   if (/musical_ly|BytedanceWebview|TikTok|Bytedance|trill/i.test(ua)) return "tiktok";
   if (/Instagram/i.test(ua)) return "instagram";
   if (/FBAN|FBAV|FB_IAB/i.test(ua)) return "facebook";
-  if (/Line\/|Snapchat|Twitter|LinkedInApp|MicroMessenger/i.test(ua)) return "other";
+  if (/Line\/|Snapchat|Twitter|LinkedInApp|MicroMessenger|Barcelona|\b(WAiOS|WA4A)\/|; wv\)/i.test(ua)) return "other";
   return null;
 }
 
@@ -22,7 +22,8 @@ export function externalBrowserUrl(os: Os, href = typeof location !== "undefined
   try {
     const url = new URL(href);
     if (os === "android") {
-      return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=com.android.chrome;end`;
+      // Sin "package": abre el navegador predeterminado (Chrome, Samsung Internet…), no solo Chrome.
+      return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(url.href)};end`;
     }
     if (os === "ios") {
       return `x-safari-https://${url.host}${url.pathname}${url.search}`;

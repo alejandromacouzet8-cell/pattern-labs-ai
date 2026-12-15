@@ -11,6 +11,8 @@ export interface Engine {
   rederive(mode: ChatMode, self: number | null): Promise<AnalysisBundle>;
   payload(tier: "demo" | "full", locale: Locale, self: number | null): Promise<AnalysisPayload>;
   retrieve(question: string): Promise<string>;
+  /** Cambia nombres de participantes por alias ("Persona A"). */
+  scrub(text: string): Promise<string>;
   dispose(): void;
 }
 
@@ -79,6 +81,7 @@ export function createEngine(): Engine {
     rederive: (mode, self) => call<AnalysisBundle>({ op: "rederive", mode, self }),
     payload: (tier, locale, self) => call<AnalysisPayload>({ op: "payload", tier, locale, self }),
     retrieve: (question) => call<string>({ op: "retrieve", question }),
+    scrub: (text) => call<string>({ op: "scrub", text }),
     dispose() {
       worker?.terminate();
       worker = null;

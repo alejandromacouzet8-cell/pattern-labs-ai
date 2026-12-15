@@ -48,7 +48,7 @@ export function Hero({
           <PatternStrip strip={example.strip} height={96} label={dict.landing.patternAlt} />
           <figcaption className="text-[14px] leading-[1.4] text-niebla">{dict.landing.patternCaption}</figcaption>
         </figure>
-        <CtaLink href={analyze} mode={mode} className="min-h-[58px] w-full text-[19px] sm:w-fit sm:px-10">
+        <CtaLink href={analyze} mode={mode} size="xl" className="w-full sm:w-fit">
           {dict.common.cta}
         </CtaLink>
         <p className="m-0 flex items-start gap-3 text-[14px] leading-[1.4] text-bruma">
